@@ -1,0 +1,87 @@
+{
+  "projectType": "saas",
+  "projectName": "Sena Shopping",
+  "projectDescription": "A React-based e-commerce platform connecting Colombian SENA entrepreneurs with buyers, featuring product catalogs, user authentication, favorites, and an admin dashboard.",
+  "theme": "almond",
+  "primaryColor": "#09a6dd",
+  "lightColor": "#0e1544",
+  "darkColor": "#c6b3e6",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "project-structure"]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/product-catalog",
+              "features/authentication",
+              "features/favorites",
+              "features/entrepreneur-portal",
+              "features/admin-dashboard"
+            ]
+          },
+          {
+            "group": "Pages & Routes",
+            "pages": [
+              "routes/overview",
+              "routes/public-routes",
+              "routes/protected-routes"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "components/overview",
+              "components/product-card",
+              "components/layout",
+              "components/hero",
+              "components/protected-route"
+            ]
+          },
+          {
+            "group": "API Integration",
+            "pages": [
+              "api/overview",
+              "api/auth",
+              "api/products",
+              "api/favorites",
+              "api/admin"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/setup", "deployment/environment"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Product catalog with search, category filters, and price range filtering",
+    "User authentication with login, registration, and password recovery",
+    "Favorites system for saving preferred products",
+    "Entrepreneur portal for creating, editing, and managing products",
+    "Admin dashboard with platform statistics and PDF report generation",
+    "Role-based access control (usuario, emprendedor, administrador)",
+    "WhatsApp contact integration for connecting buyers with entrepreneurs",
+    "Splash screen and skeleton loaders for enhanced UX",
+    "Session expiry interceptor with automatic redirect to login"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/login",
+    "POST /api/auth/register",
+    "GET /api/products",
+    "GET /api/products/:id",
+    "GET /api/favorites",
+    "POST /api/favorites",
+    "DELETE /api/favorites/:id",
+    "GET /api/admin/stats",
+    "GET /api/admin/users",
+    "GET /api/admin/products"
+  ]
+}
