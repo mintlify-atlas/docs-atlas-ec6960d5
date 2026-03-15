@@ -1,0 +1,132 @@
+---
+title: "Authentication"
+description: "User login, registration, and password recovery"
+---
+
+SENAshopping uses JWT-based authentication. On successful login the server returns a token and a user object; both are stored in `localStorage` under the keys `token` and `user` respectively. All subsequent API requests that require authorization include the token in the `Authorization: Bearer <token>` header.
+
+The authentication UI lives at the `/auth` route and presents a two-tab card: **Iniciar sesión** and **Registrarse**.
+
+## Login
+
+<Steps>
+  <Step title="Open the login tab">
+    Navigate to `/auth`. The **Iniciar sesión** tab is active by default.
+  </Step>
+  <Step title="Enter your credentials">
+    Fill in your email address and password. Use the eye icon button to toggle password visibility.
+  </Step>
+  <Step title="Submit">
+    Click **Iniciar sesión**. The form calls `loginUser` from `authService.js`, which posts to `POST /api/auth/login`.
+  </Step>
+  <Step title="Redirect">
+    On success, `token` and `user` are written to `localStorage` and you are redirected to the homepage (`/`). If you arrived at `/auth` from a contact action, you are sent back to the previous page instead.
+  </Step>
+</Steps>
+
+### Auth service — login and register
+
+```js
+const API_URL = "http://localhost:3000/api/auth";
+
+export const loginUser = async (email, password) => {
+  const response = await fetch(`${API_URL}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message);
+  }
+
+  return data;
+};
+
+export const registerUser = async (full_name, email, password, role, phone) => {
+  const response = await fetch(`${API_URL}/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ full_name, email, password, role, phone }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message);
+  }
+
+  return data;
+};
+```
+
+Both functions throw an `Error` with the server's `message` on non-OK responses. The calling component catches this and displays the message via a toast notification.
+
+## Registration
+
+Switch to the **Registrarse** tab to create a new account.
+
+| Field | Notes |
+|---|---|
+| Nombre completo | Free text, required |
+| Correo electrónico | Valid email, required |
+| Contraseña | Eye toggle available, required |
+| Tipo de usuario | Dropdown: `usuario` or `emprendedor` |
+| Teléfono (WhatsApp) | Only shown when `emprendedor` is selected. Prefix `+57` is prepended automatically. Only digits accepted. |
+
+On submit the form calls `registerUser` with the collected fields. A successful registration shows a success toast and switches back to the login tab. The user must then log in manually.
+
+<Note>
+  Registering as an `emprendedor` creates an account with `pendiente` status. An administrator must approve the account before the entrepreneur can publish products.
+</Note>
+
+By submitting the registration form, the user accepts the platform's terms and conditions (linked as `/terminos`).
+
+## Forgot password
+
+A **¿Olvidaste tu contraseña?** link in the login form leads to `/forgot-password`.
+
+<Steps>
+  <Step title="Enter your email">
+    Type your registered email address and click **Enviar link**.
+  </Step>
+  <Step title="API call">
+    The page posts to `POST /api/auth/forgot-password` with `{ email }`.
+  </Step>
+  <Step title="Confirmation">
+    On success, a confirmation message is shown: `¡Correo enviado! Revisa tu bandeja de entrada.` The email field is cleared.
+  </Step>
+</Steps>
+
+## Reset password
+
+The reset link in the email leads to `/reset-password?token=<token>`.
+
+<Steps>
+  <Step title="Validate the token">
+    If the `token` query parameter is missing, the page shows a "Link inválido" error with a link back to `/auth`.
+  </Step>
+  <Step title="Set a new password">
+    Enter a new password (minimum 8 characters, one uppercase letter, one number) and confirm it. Both fields have eye-toggle buttons.
+  </Step>
+  <Step title="Submit">
+    The form posts to `POST /api/auth/reset-password` with `{ token, newPassword, confirmPassword }`.
+  </Step>
+  <Step title="Redirect">
+    On success, a confirmation message is displayed and the user is redirected to `/auth` after 2.5 seconds.
+  </Step>
+</Steps>
+
+## Session expiry and 401 handling
+
+A global Axios/fetch interceptor in `App.jsx` listens for `401 Unauthorized` responses. When one is detected, both `token` and `user` are removed from `localStorage` and the user is redirected to `/auth`.
+
+<Warning>
+  Tokens are stored in `localStorage`. This makes them accessible to JavaScript running on the page. Avoid storing sensitive data in custom fields and keep your password unique to this platform.
+</Warning>

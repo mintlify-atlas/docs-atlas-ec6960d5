@@ -1,0 +1,291 @@
+---
+title: "Admin API"
+description: "Platform statistics and administrative management endpoints"
+---
+
+<Warning>
+  All endpoints on this page require the `administrador` role. Requests without a valid token or with an insufficient role will receive a `401` or `403` response, which triggers the global interceptor and redirects to `/auth`.
+</Warning>
+
+## Headers required for all admin endpoints
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>` — token belonging to an `administrador` account.
+</ParamField>
+
+---
+
+## GET /api/admin/stats
+
+Return platform-wide statistics. Used by the admin Dashboard to populate summary cards, category breakdowns, and the latest-users list.
+
+### Source
+
+```javascript
+// src/pages/Admin/Dashboard.jsx
+useEffect(() => {
+  fetch("http://localhost:3000/api/admin/stats", {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then((res) => res.json())
+    .then(setStats)
+    .catch(() => setStats(null))
+    .finally(() => setLoading(false));
+}, []);
+```
+
+### Response
+
+<ResponseField name="totalUsuarios" type="number">
+  Count of active `usuario` accounts.
+</ResponseField>
+
+<ResponseField name="totalEmprendedores" type="number">
+  Count of active `emprendedor` accounts.
+</ResponseField>
+
+<ResponseField name="pendientes" type="number">
+  Count of users with `status` equal to `pendiente` waiting for approval.
+</ResponseField>
+
+<ResponseField name="totalProductos" type="number">
+  Total number of published products.
+</ResponseField>
+
+<ResponseField name="totalFavoritos" type="number">
+  Total number of favorite saves across all users.
+</ResponseField>
+
+<ResponseField name="productosPorCategoria" type="object[]">
+  Product count broken down by category.
+  <Expandable title="properties">
+    <ResponseField name="categoria" type="string">
+      Category name (e.g. `Cuero`, `Moda`).
+    </ResponseField>
+    <ResponseField name="total" type="number">
+      Number of products in this category.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="ultimosUsuarios" type="object[]">
+  The most recently registered users.
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">
+      User ID.
+    </ResponseField>
+    <ResponseField name="full_name" type="string">
+      User's full name.
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      User's email address.
+    </ResponseField>
+    <ResponseField name="role" type="string">
+      User's role: `usuario` or `emprendedor`.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Account status: `activo`, `pendiente`, `inactivo`, or `bloqueado`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/admin/stats \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## GET /api/users
+
+Return all registered users. Used by `GestionarUsuarios` to display the full user list and the pending-approval queue.
+
+### Source
+
+```javascript
+// src/pages/Admin/GestionarUsuarios.jsx
+fetch("http://localhost:3000/api/users", {
+  headers: { Authorization: `Bearer ${token}` },
+})
+  .then((res) => res.json())
+  .then(setUsers)
+```
+
+### Response
+
+An array of user objects.
+
+<ResponseField name="id" type="number">
+  User ID.
+</ResponseField>
+
+<ResponseField name="full_name" type="string">
+  User's full name.
+</ResponseField>
+
+<ResponseField name="email" type="string">
+  User's email address.
+</ResponseField>
+
+<ResponseField name="role" type="string">
+  Account role: `usuario`, `emprendedor`, or `administrador`.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Account status: `activo`, `pendiente`, `inactivo`, or `bloqueado`.
+</ResponseField>
+
+<ResponseField name="phone" type="string">
+  WhatsApp number. Present for entrepreneurs.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/users \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## PUT /api/users/:id/status
+
+Update a user's account status. Used to approve pending entrepreneurs, block active users, and unblock blocked users.
+
+### Source
+
+```javascript
+// src/pages/Admin/GestionarUsuarios.jsx
+const res = await fetch(`http://localhost:3000/api/users/${id}/status`, {
+  method: "PUT",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify({ status }),
+});
+```
+
+Status transitions used in the UI:
+
+| Current status | Action | New status |
+|---|---|---|
+| `pendiente` | Approve | `activo` |
+| `pendiente` | Reject | `inactivo` |
+| `activo` | Block | `bloqueado` |
+| `bloqueado` | Unblock | `activo` |
+| `inactivo` | Activate | `activo` |
+
+### Path parameters
+
+<ParamField path="id" type="number" required>
+  The user ID to update.
+</ParamField>
+
+### Request body
+
+<ParamField body="status" type="string" required>
+  The new status. One of `activo`, `inactivo`, or `bloqueado`.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message.
+</ResponseField>
+
+<ResponseField name="user" type="object">
+  The updated user object, merged back into the local state.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X PUT http://localhost:3000/api/users/42/status \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "activo"}'
+```
+
+---
+
+## GET /api/admin/productos
+
+Return all products across all entrepreneurs for admin moderation.
+
+### Source
+
+```javascript
+// src/pages/Admin/GestionarProductos.jsx
+fetch("http://localhost:3000/api/admin/productos", {
+  headers: { Authorization: `Bearer ${token}` },
+})
+  .then((res) => res.json())
+  .then(setProducts)
+```
+
+### Response
+
+An array of product objects.
+
+<ResponseField name="id" type="string">
+  Product ID.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Product name.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  Price in COP.
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Category label.
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  Product image URL.
+</ResponseField>
+
+<ResponseField name="entrepreneur" type="string">
+  Full name of the entrepreneur who published the product.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/admin/productos \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## DELETE /api/admin/productos/:id
+
+Remove any product from the platform regardless of which entrepreneur owns it.
+
+### Source
+
+```javascript
+// src/pages/Admin/GestionarProductos.jsx
+const res = await fetch(`http://localhost:3000/api/admin/productos/${id}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${token}` },
+});
+```
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The product ID to delete.
+</ParamField>
+
+### Example
+
+```bash
+curl -X DELETE http://localhost:3000/api/admin/productos/5 \
+  -H "Authorization: Bearer <token>"
+```

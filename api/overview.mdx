@@ -1,0 +1,123 @@
+---
+title: "API overview"
+description: "How Sena Shopping connects to its backend REST API"
+---
+
+## Base URL
+
+All API requests target the following base URL:
+
+```
+http://localhost:3000/api
+```
+
+This constant is set in `src/services/authService.js` and used directly via `fetch` calls throughout the application.
+
+## Authentication
+
+Protected endpoints require a Bearer token passed in the `Authorization` header:
+
+```
+Authorization: Bearer <token>
+```
+
+The token is retrieved from `localStorage` on each request:
+
+```javascript
+const token = localStorage.getItem("token");
+```
+
+After a successful login the application stores both the token and the user object:
+
+```javascript
+localStorage.setItem("token", data.token);
+localStorage.setItem("user", JSON.stringify(data.user));
+```
+
+## Request and response format
+
+All request and response bodies use JSON. Requests that send a body must include:
+
+```
+Content-Type: application/json
+```
+
+The exception is product creation and editing, which use `multipart/form-data` to upload images (no `Content-Type` header is set manually — the browser sets the correct boundary automatically).
+
+## Global 401 interceptor
+
+The application patches `window.fetch` in `App.jsx` to handle expired sessions globally. When any request to `localhost:3000` returns a `401` response, the interceptor clears the stored credentials and redirects the user to `/auth`:
+
+```javascript
+// App.jsx
+useEffect(() => {
+  const originalFetch = window.fetch;
+
+  window.fetch = async (...args) => {
+    const response = await originalFetch(...args);
+
+    if (response.status === 401) {
+      const url = args[0];
+      if (typeof url === "string" && url.includes("localhost:3000")) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.href = "/auth";
+      }
+    }
+
+    return response;
+  };
+
+  return () => {
+    window.fetch = originalFetch;
+  };
+}, []);
+```
+
+## Error handling
+
+Service functions throw an `Error` using the message returned by the backend:
+
+```javascript
+const data = await response.json();
+
+if (!response.ok) {
+  throw new Error(data.message);
+}
+```
+
+Components that call these functions catch the error and display it to the user via toast or inline state.
+
+## Endpoints summary
+
+| Endpoint | Method | Auth required | Description |
+|---|---|---|---|
+| `/api/auth/login` | POST | No | Authenticate a user and receive a JWT |
+| `/api/auth/register` | POST | No | Register a new user account |
+| `/api/auth/forgot-password` | POST | No | Request a password-reset email |
+| `/api/auth/reset-password` | POST | No | Set a new password using a reset token |
+| `/api/products` | GET | No | List all published products |
+| `/api/products/:id` | GET | No | Get a single product with full detail |
+| `/api/products` | POST | Yes (emprendedor) | Create a new product listing |
+| `/api/entrepreneurs/:id` | PUT | Yes (emprendedor) | Update an existing product |
+| `/api/entrepreneurs/:id` | DELETE | Yes (emprendedor) | Delete one of the authenticated entrepreneur's products |
+| `/api/entrepreneurs/mis-productos` | GET | Yes (emprendedor) | List the authenticated entrepreneur's products |
+| `/api/categories` | GET | No | List all product categories |
+| `/api/favorites` | GET | Yes (usuario) | List the authenticated user's favorite products |
+| `/api/favorites` | POST | Yes (usuario) | Add a product to favorites |
+| `/api/favorites/:id` | DELETE | Yes (usuario) | Remove a product from favorites |
+| `/api/reviews/:productId` | GET | No | List reviews for a product |
+| `/api/reviews` | POST | Yes (usuario) | Post a review |
+| `/api/reviews/:id` | PUT | Yes (usuario) | Edit own review |
+| `/api/reviews/:id` | DELETE | Yes (usuario) | Delete own review |
+| `/api/admin/reviews/:id` | DELETE | Yes (administrador) | Admin delete any review |
+| `/api/admin/stats` | GET | Yes (administrador) | Platform-wide statistics |
+| `/api/admin/productos` | GET | Yes (administrador) | List all products for admin management |
+| `/api/admin/productos/:id` | DELETE | Yes (administrador) | Remove any product |
+| `/api/users` | GET | Yes (administrador) | List all users |
+| `/api/users/:id/status` | PUT | Yes (administrador) | Update a user's status |
+| `/api/users/perfil` | GET | Yes | Get the authenticated user's profile |
+| `/api/users/perfil` | PUT | Yes | Update the authenticated user's profile |
+| `/api/users/cambiar-password` | PUT | Yes | Change the authenticated user's password |
+| `/api/users/solicitar-vendedor` | PUT | Yes (usuario) | Request entrepreneur role upgrade |
+| `/api/users/darse-de-baja` | PUT | Yes | Deactivate own account |

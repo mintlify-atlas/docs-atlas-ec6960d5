@@ -1,0 +1,178 @@
+---
+title: "Hero"
+description: "The landing page hero section"
+---
+
+`Hero` is the main banner component rendered at the top of the home page (`/`). It presents the platform's value proposition and provides two call-to-action buttons: one to browse products and one to start selling.
+
+## Source
+
+```jsx Hero.jsx
+import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import styles from "./Hero.module.css";
+
+function Hero() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
+
+  const handleVender = () => {
+    if (!user) {
+      navigate("/auth");
+    } else if (user.role === "emprendedor") {
+      navigate("/emprendedor/crear-producto");
+    } else if (user.role === "usuario") {
+      navigate("/perfil");
+    }
+  };
+
+  return (
+    <section className={styles.hero}>
+      <div className={styles.overlay}></div>
+
+      <div className={styles.container}>
+        <div className={styles.content}>
+
+          <div className={styles.badge}>
+            <span>Impulsando el talento colombiano</span>
+          </div>
+
+          <h1 className={styles.title}>
+            Descubre productos únicos creados por{" "}
+            <span>emprendedores SENA</span>
+          </h1>
+
+          <p className={styles.description}>
+            Conecta directamente con aprendices y egresados que están
+            transformando sus ideas en productos extraordinarios. Cada compra
+            apoya el talento nacional.
+          </p>
+
+          <div className={styles.actions}>
+            <Link to="/productos" className={styles.primaryButton}>
+              Explorar productos →
+            </Link>
+
+            <button onClick={handleVender} className={styles.secondaryButton}>
+              Vender mis productos
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default Hero;
+```
+
+## Props
+
+`Hero` accepts no props. All state is derived from localStorage.
+
+## "Vender" button behavior
+
+The secondary CTA adapts to the current user's role:
+
+| State | Destination |
+|---|---|
+| Not logged in | `/auth` |
+| `emprendedor` | `/emprendedor/crear-producto` |
+| `usuario` | `/perfil` (to request seller status) |
+
+## Integration with the Index page
+
+The `Index` page (`src/pages/Index/Index.jsx`) renders `Hero` followed immediately by `UltimosProductos`:
+
+```jsx Index.jsx (typical structure)
+import Hero from "../../components/Hero/Hero";
+import UltimosProductos from "../../components/UltimosProductos/UltimosProductos";
+
+function Index() {
+  return (
+    <main>
+      <Hero />
+      <UltimosProductos />
+    </main>
+  );
+}
+```
+
+## UltimosProductos
+
+`UltimosProductos` (`components/UltimosProductos/UltimosProductos.jsx`) fetches the most recently added products from the API and renders them in a responsive grid of `ProductCard` components.
+
+```jsx UltimosProductos.jsx
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import ProductCard from "../ProductCard/ProductCard";
+import ProductSkeleton from "../ProductSkeleton/ProductSkeleton";
+import styles from "./UltimosProductos.module.css";
+
+const SKELETON_COUNT = 8;
+
+function UltimosProductos() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("http://localhost:3000/api/products/latest")
+      .then((res) => res.json())
+      .then(setProducts)
+      .catch(() => setProducts([]))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <section className={styles.section}>
+        <div className={styles.container}>
+          <div className={styles.header}>
+            <h2 className={styles.title}>Últimos productos</h2>
+          </div>
+          <div className={styles.grid}>
+            {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
+              <ProductSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.section}>
+      <div className={styles.container}>
+        <div className={styles.header}>
+          <h2 className={styles.title}>Últimos productos</h2>
+          <Link to="/productos" className={styles.verTodos}>
+            Ver todos →
+          </Link>
+        </div>
+
+        <div className={styles.grid}>
+          {products.map((product) => (
+            <ProductCard
+              key={product.id}
+              {...product}
+              image={product.image_url}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default UltimosProductos;
+```
+
+While the fetch is in progress, `UltimosProductos` renders 8 `ProductSkeleton` placeholders. Once loaded, each product in the response is mapped to a `ProductCard`. Note that the API returns the image field as `image_url`, which is passed explicitly as the `image` prop.

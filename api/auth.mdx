@@ -1,0 +1,251 @@
+---
+title: "Auth API"
+description: "Login, registration, and password management endpoints"
+---
+
+## Token storage
+
+After a successful login, the client stores the JWT and user object in `localStorage`:
+
+```javascript
+localStorage.setItem("token", data.token);
+localStorage.setItem("user", JSON.stringify(data.user));
+```
+
+The token is then attached to every protected request as `Authorization: Bearer <token>`.
+
+---
+
+## POST /api/auth/login
+
+Authenticate a registered user and receive a JWT.
+
+### Source
+
+```javascript
+// src/services/authService.js
+export const loginUser = async (email, password) => {
+  const response = await fetch(`${API_URL}/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message);
+  }
+
+  return data;
+};
+```
+
+### Request body
+
+<ParamField body="email" type="string" required>
+  The user's registered email address.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The user's password.
+</ParamField>
+
+### Response
+
+<ResponseField name="token" type="string" required>
+  JWT used to authenticate subsequent requests.
+</ResponseField>
+
+<ResponseField name="user" type="object" required>
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">
+      Unique user identifier.
+    </ResponseField>
+    <ResponseField name="full_name" type="string">
+      The user's full name.
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      The user's email address.
+    </ResponseField>
+    <ResponseField name="role" type="string">
+      One of `usuario`, `emprendedor`, or `administrador`.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Account status: `activo`, `pendiente`, `inactivo`, or `bloqueado`.
+    </ResponseField>
+    <ResponseField name="phone" type="string">
+      The user's phone number (WhatsApp). Present for entrepreneurs.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "maria@example.com", "password": "MyPassword1"}'
+```
+
+---
+
+## POST /api/auth/register
+
+Create a new user account.
+
+### Source
+
+```javascript
+// src/services/authService.js
+export const registerUser = async (full_name, email, password, role, phone) => {
+  const response = await fetch(`${API_URL}/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ full_name, email, password, role, phone }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message);
+  }
+
+  return data;
+};
+```
+
+### Request body
+
+<ParamField body="full_name" type="string" required>
+  The user's full name.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  A valid email address that has not been registered before.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The desired password (minimum 8 characters, one uppercase letter, one number).
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  The account type. Use `usuario` for buyers or `emprendedor` for sellers.
+</ParamField>
+
+<ParamField body="phone" type="string">
+  WhatsApp phone number. Required when `role` is `emprendedor`.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation message from the server.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "full_name": "Carlos Rodríguez",
+    "email": "carlos@example.com",
+    "password": "MyPassword1",
+    "role": "usuario"
+  }'
+```
+
+---
+
+## POST /api/auth/forgot-password
+
+Request a password-reset link sent to the user's email.
+
+### Source
+
+```javascript
+// src/pages/ForgotPassword/ForgotPassword.jsx
+const res = await fetch("http://localhost:3000/api/auth/forgot-password", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email }),
+});
+```
+
+### Request body
+
+<ParamField body="email" type="string" required>
+  The email address associated with the account.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation that the reset email was sent.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{"email": "carlos@example.com"}'
+```
+
+---
+
+## POST /api/auth/reset-password
+
+Set a new password using the token received by email. The reset token is passed as a query parameter on the `/reset-password` route and forwarded in the request body.
+
+### Source
+
+```javascript
+// src/pages/ResetPassword/ResetPassword.jsx
+const res = await fetch("http://localhost:3000/api/auth/reset-password", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    token,
+    newPassword: form.newPassword,
+    confirmPassword: form.confirmPassword,
+  }),
+});
+```
+
+### Request body
+
+<ParamField body="token" type="string" required>
+  The password-reset token extracted from the `?token=` query parameter in the reset link.
+</ParamField>
+
+<ParamField body="newPassword" type="string" required>
+  The new password (minimum 8 characters, one uppercase letter, one number).
+</ParamField>
+
+<ParamField body="confirmPassword" type="string" required>
+  Must match `newPassword`.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Confirmation that the password was updated. On success the client redirects to `/auth` after 2.5 seconds.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/auth/reset-password \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "<reset-token>",
+    "newPassword": "NewPassword1",
+    "confirmPassword": "NewPassword1"
+  }'
+```

@@ -1,97 +1,75 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Sena Shopping"
+description: "The e-commerce platform connecting Colombian SENA entrepreneurs with buyers. Browse products, support local talent, and grow your business."
 ---
 
-## Setting up
-
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Get Started" icon="rocket" href="/quickstart">
+    Set up and run Sena Shopping locally in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Project Structure" icon="folder-tree" href="/project-structure">
+    Understand the codebase layout and key directories.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Core Features" icon="star" href="/features/product-catalog">
+    Explore the product catalog, auth, favorites, and more.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Integration" icon="plug" href="/api/overview">
+    Connect the frontend to the backend REST API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is Sena Shopping?
 
-Everything you need to create world-class documentation.
+Sena Shopping is a React + Vite frontend application for a Colombian entrepreneurship marketplace. It connects buyers with SENA-trained entrepreneurs, enabling product discovery, direct WhatsApp contact, and community-driven commerce.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={3}>
+  <Card title="Product Catalog" icon="shop" href="/features/product-catalog">
+    Browse, search, filter, and sort products from SENA entrepreneurs.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Authentication" icon="lock" href="/features/authentication">
+    Secure login, registration, and password recovery for all user roles.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Favorites" icon="heart" href="/features/favorites">
+    Save and revisit your favorite products with a single click.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Entrepreneur Portal" icon="store" href="/features/entrepreneur-portal">
+    Create, edit, and manage your product listings as an entrepreneur.
   </Card>
-</Columns>
+  <Card title="Admin Dashboard" icon="chart-bar" href="/features/admin-dashboard">
+    Monitor platform stats and generate PDF reports as an administrator.
+  </Card>
+  <Card title="Deployment" icon="server" href="/deployment/setup">
+    Configure and deploy the application for production.
+  </Card>
+</CardGroup>
 
-## Need inspiration?
+## User roles
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+Sena Shopping supports three distinct user roles, each with its own set of permissions and features:
+
+| Role | Description | Key Capabilities |
+|------|-------------|-----------------|
+| `usuario` | Regular buyer/shopper | Browse products, save favorites, contact entrepreneurs |
+| `emprendedor` | SENA entrepreneur/seller | All user capabilities + create, edit, delete own products |
+| `administrador` | Platform administrator | All capabilities + user management, platform stats, PDF reports |
+
+<Note>
+  Role assignment happens at registration. Entrepreneurs must be approved by an administrator before their products are publicly visible.
+</Note>
+
+## Technology stack
+
+<CardGroup cols={2}>
+  <Card title="React 19 + Vite" icon="react">
+    Modern React with fast HMR development via Vite 7.
+  </Card>
+  <Card title="React Router v7" icon="route">
+    Client-side routing with protected route support.
+  </Card>
+  <Card title="CSS Modules" icon="css3">
+    Scoped component styles with no global conflicts.
+  </Card>
+  <Card title="jsPDF + AutoTable" icon="file-pdf">
+    In-browser PDF report generation for administrators.
+  </Card>
+</CardGroup>

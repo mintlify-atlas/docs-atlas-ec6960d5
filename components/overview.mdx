@@ -1,0 +1,75 @@
+---
+title: "Components overview"
+description: "All reusable UI components in Sena Shopping"
+---
+
+Sena Shopping is built with a set of focused, reusable React components. Each component lives in its own directory under `src/components/` and is responsible for a single concern — from rendering a product card to protecting a route from unauthorized access.
+
+## Component list
+
+| Component | Location | Purpose |
+|---|---|---|
+| `Footer` | `components/Footer/Footer.jsx` | Site-wide footer with quick links, support links, and contact info |
+| `Header` | `components/Header/Header.jsx` | Top navigation bar with logo, search, nav links, and user menu |
+| `Hero` | `components/Hero/Hero.jsx` | Landing page banner with call-to-action buttons |
+| `Layout` | `components/Layout/Layout.jsx` | Shared page wrapper that renders Header + Outlet + Footer |
+| `ProductCard` | `components/ProductCard/ProductCard.jsx` | Single product card for catalog grids with favorites and WhatsApp contact |
+| `ProtectedRoute` | `components/ProtectedRoute/ProtectedRoute.jsx` | Route guard that checks auth token and optional role from localStorage |
+| `ScrollToTop` | `components/ScrollToTop/ScrollToTop.jsx` | Scrolls the window to the top on every route change |
+| `SplashScreen` | `components/SplashScreen/SplashScreen.jsx` | Full-screen loading overlay shown for 2500 ms on initial app load |
+| `UltimosProductos` | `components/UltimosProductos/UltimosProductos.jsx` | Fetches and renders the latest products grid on the home page |
+| `ListaEmprendedoresSkeleton` | `components/ListaEmprendedoresSkeleton/` | Skeleton loader for the entrepreneurs list page |
+| `MisProductosSkeleton` | `components/MisProductosSkeleton/` | Skeleton loader for the entrepreneur's own products page |
+| `GestionarProductosSkeleton` | `components/GestionarProductosSkeleton/` | Skeleton loader for the admin product management table |
+| `GestionarUsuariosSkeleton` | `components/GestionarUsuariosSkeleton/` | Skeleton loader for the admin user management view |
+| `ProductDetailSkeleton` | `components/ProductDetailSkeleton/` | Skeleton loader for the product detail page |
+| `ProductSkeleton` | `components/ProductSkeleton/` | Skeleton card used in product grids while data is loading |
+
+## CSS Modules
+
+Every component that has visual styles uses a co-located CSS Module file (e.g. `ProductCard.module.css`). Class names are imported as an object and applied via `className={styles.foo}`. This scopes styles to the component and avoids global class-name collisions.
+
+```jsx ProductCard.jsx (excerpt)
+import styles from "./ProductCard.module.css";
+
+<div className={styles.card}>
+  <h3 className={styles.title}>{name}</h3>
+</div>
+```
+
+## Skeleton loader pattern
+
+Sena Shopping uses skeleton screens instead of spinners to indicate loading states. Each skeleton component mirrors the visual layout of its real counterpart using shimmer-animated placeholder blocks.
+
+A skeleton is rendered while `loading === true` and replaced by the real data once the fetch completes:
+
+```jsx UltimosProductos.jsx (excerpt)
+if (loading) {
+  return (
+    <div className={styles.grid}>
+      {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
+        <ProductSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+```
+
+All skeleton components accept a prop (e.g. `rows`, `count`) to control how many placeholder items are rendered.
+
+## Detailed pages
+
+<CardGroup cols={2}>
+  <Card title="ProductCard" icon="box" href="/components/product-card">
+    Props, favorites logic, WhatsApp integration, and role-based rendering.
+  </Card>
+  <Card title="Layout" icon="layout" href="/components/layout">
+    The shared wrapper with Header, Outlet, and Footer.
+  </Card>
+  <Card title="Hero" icon="star" href="/components/hero">
+    The landing page banner and UltimosProductos integration.
+  </Card>
+  <Card title="ProtectedRoute" icon="shield" href="/components/protected-route">
+    Auth and role-based route protection.
+  </Card>
+</CardGroup>

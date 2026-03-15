@@ -1,80 +1,135 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get Sena Shopping running locally in under 5 minutes"
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before you start, make sure the following are available on your machine:
 
-### Step 1: Set up your local environment
+- **Node.js 18 or later** — check with `node -v`
+- **npm** — bundled with Node.js (or use yarn / pnpm)
+- **A running backend** — the frontend expects the Sena Shopping API at `http://localhost:3000/api/`. Start the backend server before launching the frontend.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Warning>
+  The frontend will load without a backend, but all API calls (login,
+  register, product listings) will fail with network errors. Start the API
+  server first.
+</Warning>
 
-### Step 2: Deploy your changes
+## Setup
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/djpalacio/SENAshoppingFrontend.git
+    cd SENAshoppingFrontend
+    ```
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Install dependencies">
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+      ```bash yarn
+      yarn install
+      ```
 
-### Step 3: Go live
+      ```bash pnpm
+      pnpm install
+      ```
+    </CodeGroup>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    This installs all runtime and development dependencies declared in
+    `package.json`, including React 19, React Router v7, jsPDF, lucide-react,
+    and the Vite build toolchain.
+  </Step>
 
-## Next steps
+  <Step title="Start the development server">
+    ```bash
+    npm run dev
+    ```
 
-Now that you have your docs running, explore these key features:
+    Vite starts the dev server at **http://localhost:5173** with hot module
+    replacement enabled. You should see output similar to:
 
-<CardGroup cols={2}>
+    ```text
+      VITE v7.x.x  ready in Xms
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+      ➜  Local:   http://localhost:5173/
+      ➜  Network: use --host to expose
+    ```
+  </Step>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+  <Step title="Open the app">
+    Navigate to [http://localhost:5173](http://localhost:5173) in your browser.
+    A splash screen displays for 2.5 seconds on first load, then the homepage
+    appears.
+  </Step>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+  <Step title="Register a test account">
+    1. Click **Ingresar** in the header to go to `/auth`.
+    2. Switch to the registration tab and fill in your name, email, password,
+       phone, and choose a role (`usuario` or `emprendedor`).
+    3. Submit the form — the app calls `POST http://localhost:3000/api/auth/register`
+       and redirects you to the homepage on success.
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+    <Tip>
+      To test the admin dashboard, create an account with role `administrador`
+      via the backend directly, or promote an existing user in the database.
+      Admin routes are enforced server-side and by the `ProtectedRoute`
+      component on the frontend.
+    </Tip>
+  </Step>
+</Steps>
 
-</CardGroup>
+## Available scripts
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+All scripts are defined in `package.json`:
+
+```json package.json
+"scripts": {
+  "dev": "vite",
+  "build": "vite build",
+  "lint": "eslint .",
+  "preview": "vite preview"
+}
+```
+
+| Script | Command | Description |
+|---|---|---|
+| Development server | `npm run dev` | Starts Vite dev server at `localhost:5173` with HMR |
+| Production build | `npm run build` | Bundles and outputs to `dist/` |
+| Lint | `npm run lint` | Runs ESLint across all `.js` and `.jsx` files |
+| Preview build | `npm run preview` | Serves the production build locally for verification |
+
+## API base URL
+
+All authentication requests are routed through `src/services/authService.js`,
+which hard-codes the API origin:
+
+```js src/services/authService.js
+const API_URL = "http://localhost:3000/api/auth";
+```
+
+If your backend runs on a different host or port, update this constant before
+starting the dev server.
+
+## Session handling
+
+`src/App.jsx` installs a global `fetch` interceptor at startup. Any `401`
+response from `localhost:3000` automatically clears `localStorage` (`token`
+and `user`) and redirects the browser to `/auth`, ending the session:
+
+```jsx src/App.jsx
+if (response.status === 401) {
+  const url = args[0];
+  if (typeof url === "string" && url.includes("localhost:3000")) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/auth";
+  }
+}
+```

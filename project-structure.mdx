@@ -1,0 +1,263 @@
+---
+title: "Project structure"
+description: "Overview of the Sena Shopping codebase layout"
+---
+
+The repository follows a standard Vite + React layout. All application source
+lives under `src/`, with co-located CSS Modules next to each component or page.
+
+## Directory tree
+
+```text
+SENAshoppingFrontend/
+├── public/                        # Static assets served at root
+├── src/
+│   ├── assets/                    # Imported static files (logo, icons)
+│   │   ├── logo.png
+│   │   └── react.svg
+│   ├── components/                # Reusable UI components
+│   │   ├── Footer/
+│   │   ├── Header/
+│   │   ├── Hero/
+│   │   ├── Layout/
+│   │   ├── ProductCard/
+│   │   ├── ProtectedRoute/
+│   │   ├── ScrollToTop/
+│   │   ├── SplashScreen/
+│   │   ├── UltimosProductos/
+│   │   ├── GestionarProductosSkeleton/
+│   │   ├── GestionarUsuariosSkeleton/
+│   │   ├── ListaEmprendedoresSkeleton/
+│   │   ├── MisProductosSkeleton/
+│   │   ├── ProductDetailSkeleton/
+│   │   └── ProductSkeleton/
+│   ├── mocks/                     # Static JSON for development
+│   │   ├── productDetailMock.json
+│   │   └── productsMock.json
+│   ├── pages/                     # Route-level page components
+│   │   ├── Admin/
+│   │   ├── Auth/
+│   │   ├── Entrepreneur/
+│   │   ├── FAQ/
+│   │   ├── Favorites/
+│   │   ├── ForgotPassword/
+│   │   ├── Index/
+│   │   ├── ListaEmprendedores/
+│   │   ├── Perfil/
+│   │   ├── Privacidad/
+│   │   ├── ProductDetail/
+│   │   ├── Products/
+│   │   ├── ResetPassword/
+│   │   └── Terminos/
+│   ├── services/                  # API service functions
+│   │   └── authService.js
+│   ├── App.jsx                    # Root component — routes & global effects
+│   ├── index.css                  # Global reset and base styles
+│   └── main.jsx                   # Application entry point
+├── eslint.config.js
+├── package.json
+└── vite.config.js
+```
+
+## Source directories
+
+<AccordionGroup>
+  <Accordion title="src/pages/ — route-level components">
+    Each subdirectory maps to one or more routes declared in `src/App.jsx`.
+    Pages are only rendered by the router and are not imported by other pages.
+
+    | Directory | Route(s) | Description |
+    |---|---|---|
+    | `Index/` | `/` | Homepage with hero section and latest products |
+    | `Auth/` | `/auth` | Login and registration (outside the shared `Layout`) |
+    | `Products/` | `/productos` | Full product catalog with filtering |
+    | `ProductDetail/` | `/productos/:id` | Individual product page with WhatsApp contact |
+    | `ListaEmprendedores/` | `/emprendedores` | Directory of all SENA entrepreneurs |
+    | `Entrepreneur/CrearProducto` | `/emprendedor/crear-producto` | New product form (protected) |
+    | `Entrepreneur/MisProductos` | `/mis-productos` | Entrepreneur's own listings (protected) |
+    | `Entrepreneur/EditarProducto` | `/emprendedor/editar-producto/:id` | Edit an existing product (protected) |
+    | `Perfil/` | `/perfil` | User profile (protected) |
+    | `Favorites/` | `/favoritos` | Saved products (protected) |
+    | `Admin/Dashboard` | `/admin` | Admin overview with stats (role: administrador) |
+    | `Admin/GestionarProductos` | `/admin/productos` | Platform-wide product management |
+    | `Admin/GestionarUsuarios` | `/admin/usuarios` | User management |
+    | `ForgotPassword/` | `/forgot-password` | Password reset request |
+    | `ResetPassword/` | `/reset-password` | Set new password via token |
+    | `Terminos/` | `/terminos` | Terms of service |
+    | `Privacidad/` | `/privacidad` | Privacy policy |
+    | `FAQ/` | `/ayuda` | Frequently asked questions |
+  </Accordion>
+
+  <Accordion title="src/components/ — reusable UI components">
+    Shared components that are composed inside pages or the root `App`.
+
+    | Component | Description |
+    |---|---|
+    | `Layout/` | Wraps all main routes; renders `Header`, page content via `<Outlet>`, and `Footer` |
+    | `Header/` | Top navigation bar with links, auth state, and mobile menu |
+    | `Footer/` | Site footer with links to terms, privacy, and FAQ |
+    | `Hero/` | Homepage hero banner |
+    | `ProductCard/` | Product thumbnail card used in catalog and favorites lists |
+    | `UltimosProductos/` | "Latest products" section rendered on the homepage |
+    | `ProtectedRoute/` | Wraps protected routes; redirects unauthenticated users to `/auth` and enforces role checks |
+    | `SplashScreen/` | Full-screen loading overlay shown for 2.5 s on first app load |
+    | `ScrollToTop/` | Resets scroll position to the top on every route change |
+    | `ProductSkeleton/` | Loading skeleton for product card grids |
+    | `ProductDetailSkeleton/` | Loading skeleton for the product detail page |
+    | `MisProductosSkeleton/` | Loading skeleton for the entrepreneur's product list |
+    | `ListaEmprendedoresSkeleton/` | Loading skeleton for the entrepreneurs directory |
+    | `GestionarProductosSkeleton/` | Loading skeleton for the admin product management page |
+    | `GestionarUsuariosSkeleton/` | Loading skeleton for the admin user management page |
+  </Accordion>
+
+  <Accordion title="src/services/ — API service functions">
+    `authService.js` is the only service module. It exports two async functions
+    that communicate with the backend auth endpoints:
+
+    ```js src/services/authService.js
+    const API_URL = "http://localhost:3000/api/auth";
+
+    export const loginUser = async (email, password) => {
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      return data;
+    };
+
+    export const registerUser = async (full_name, email, password, role, phone) => {
+      const response = await fetch(`${API_URL}/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ full_name, email, password, role, phone }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      return data;
+    };
+    ```
+
+    Both functions throw an `Error` with the backend's `message` field on
+    non-OK responses, which surfaces to the calling component for display via
+    react-hot-toast.
+  </Accordion>
+
+  <Accordion title="src/mocks/ — development mock data">
+    Two JSON files provide static fixtures used during development when the
+    backend is unavailable:
+
+    - **`productsMock.json`** — array of product summaries for the catalog page
+    - **`productDetailMock.json`** — single product object with full detail fields
+
+    Import these directly in a component when you need to work on UI without
+    hitting the API.
+  </Accordion>
+
+  <Accordion title="src/assets/ — static assets">
+    Files in this directory are imported directly into components and processed
+    by Vite at build time:
+
+    - **`logo.png`** — the Sena Shopping brand logo used in the `Header`
+    - **`react.svg`** — default Vite + React scaffold icon (not used in
+      production UI)
+  </Accordion>
+</AccordionGroup>
+
+## Key configuration files
+
+<Tabs>
+  <Tab title="vite.config.js">
+    ```js vite.config.js
+    import { defineConfig } from 'vite'
+    import react from '@vitejs/plugin-react'
+
+    export default defineConfig({
+      plugins: [react()],
+    })
+    ```
+
+    The minimal Vite configuration enables the official React plugin for JSX
+    transform and fast refresh. No custom aliases or proxy rules are set;
+    API requests target the backend directly at `localhost:3000`.
+  </Tab>
+
+  <Tab title="eslint.config.js">
+    ```js eslint.config.js
+    import js from '@eslint/js'
+    import globals from 'globals'
+    import reactHooks from 'eslint-plugin-react-hooks'
+    import reactRefresh from 'eslint-plugin-react-refresh'
+    import { defineConfig, globalIgnores } from 'eslint/config'
+
+    export default defineConfig([
+      globalIgnores(['dist']),
+      {
+        files: ['**/*.{js,jsx}'],
+        extends: [
+          js.configs.recommended,
+          reactHooks.configs.flat.recommended,
+          reactRefresh.configs.vite,
+        ],
+        languageOptions: {
+          ecmaVersion: 2020,
+          globals: globals.browser,
+          parserOptions: {
+            ecmaVersion: 'latest',
+            ecmaFeatures: { jsx: true },
+            sourceType: 'module',
+          },
+        },
+        rules: {
+          'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+        },
+      },
+    ])
+    ```
+
+    ESLint uses the flat config format (ESLint 9+). It lints all `.js` and
+    `.jsx` files, enforces React Hooks rules, and allows unused variables whose
+    names start with an uppercase letter or underscore (common for React
+    component imports that are referenced only in JSX).
+  </Tab>
+</Tabs>
+
+## CSS Modules pattern
+
+Every component and page that requires scoped styles ships a `.module.css` file
+co-located in the same directory as the `.jsx` file:
+
+```text
+src/components/Header/
+├── Header.jsx
+└── Header.module.css
+
+src/pages/Admin/
+├── Dashboard.jsx
+├── Dashboard.module.css
+├── GestionarProductos.jsx
+├── GestionarProductos.module.css
+├── GestionarUsuarios.jsx
+└── GestionarUsuarios.module.css
+```
+
+Styles are imported as a plain object and applied via the `className` prop:
+
+```jsx
+import styles from './Header.module.css';
+
+function Header() {
+  return <header className={styles.header}>...</header>;
+}
+```
+
+Vite transforms class names into unique hashed identifiers at build time,
+ensuring zero style leakage between components.
+
+<Note>
+  Global base styles (box-sizing reset, font family, background and text
+  colors) are defined in `src/index.css` and imported once in `src/main.jsx`.
+  Everything else uses CSS Modules.
+</Note>

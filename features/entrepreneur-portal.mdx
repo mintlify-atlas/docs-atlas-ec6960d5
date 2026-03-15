@@ -1,0 +1,119 @@
+---
+title: "Entrepreneur portal"
+description: "Create, edit, and manage your product listings"
+---
+
+The entrepreneur portal gives sellers full control over their product catalog. All routes are protected and require an active session with the `emprendedor` role.
+
+<Note>
+  Entrepreneur accounts start with `pendiente` status after registration. An administrator must approve the account before access to the portal is granted and products become publicly visible.
+</Note>
+
+## Routes
+
+| Route | Component | Purpose |
+|---|---|---|
+| `/mis-productos` | `MisProductos` | View and manage all published products |
+| `/emprendedor/crear-producto` | `CrearProducto` | Publish a new product |
+| `/emprendedor/editar-producto/:id` | `EditarProducto` | Edit or delete an existing product |
+
+## My products — `/mis-productos`
+
+The `MisProductos` page fetches the entrepreneur's own products from:
+
+```http
+GET http://localhost:3000/api/entrepreneurs/mis-productos
+Authorization: Bearer <token>
+```
+
+The page shows a count of published products and a **+ Publicar nuevo** button that links to `/emprendedor/crear-producto`.
+
+Each product card in the grid displays:
+- Product image (links to the public product detail page)
+- Status badge: the current `status` value (e.g. `activo`, `pendiente`)
+- Category label
+- Product name
+- Price in COP
+- **Editar** button — navigates to `/emprendedor/editar-producto/:id`
+- **Eliminar** button — opens a confirmation modal before deleting
+
+### Deleting a product
+
+Clicking **Eliminar** opens a modal asking for confirmation. Confirming sends:
+
+```http
+DELETE http://localhost:3000/api/entrepreneurs/:id
+Authorization: Bearer <token>
+```
+
+On success the product is removed from the grid and a success message is displayed. This action cannot be undone.
+
+## Create product — `/emprendedor/crear-producto`
+
+The create form collects all the information needed to list a product.
+
+### Product fields
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| Imagen del producto | File (image/*) | Yes | JPG or PNG, max 5 MB. A preview is shown after selection. |
+| Nombre del producto | Text | Yes | e.g. `Bolso artesanal de cuero` |
+| Descripción | Textarea | Yes | Materials, technique, intended use. |
+| Precio referencial (COP) | Number | Yes | Colombian pesos, prefixed with `$`. |
+| Categoría | Select | Yes | Populated from `GET /api/categories`. |
+| Especificaciones | Key-value pairs | No | e.g. Material → Cuero genuino. Multiple rows supported. |
+
+Specifications are dynamic: clicking **+ Agregar especificación** adds a new row; rows with at least one empty field are filtered out before submission.
+
+### Submission
+
+The form is submitted as `multipart/form-data` because it includes a file upload:
+
+```http
+POST http://localhost:3000/api/products
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+name, description, price, category_id, specifications (JSON string), image (file)
+```
+
+On success, the form is reset and a confirmation message is shown: `¡Producto publicado correctamente!`
+
+<Steps>
+  <Step title="Upload an image">
+    Click the image upload area and select a JPG or PNG file (max 5 MB). A preview renders in place of the placeholder.
+  </Step>
+  <Step title="Fill in the product details">
+    Enter the product name, description, price, and select a category from the dropdown.
+  </Step>
+  <Step title="Add specifications (optional)">
+    Add one or more key-value specification rows (e.g. Material: Cuero genuino). Click **+ Agregar especificación** to add more rows.
+  </Step>
+  <Step title="Publish">
+    Click **Publicar producto →**. A spinner is shown while the request is in flight.
+  </Step>
+</Steps>
+
+## Edit product — `/emprendedor/editar-producto/:id`
+
+The edit page loads the existing product data on mount:
+
+```http
+GET http://localhost:3000/api/products/:id
+```
+
+All fields are pre-filled with the current values, including the existing image (shown as a preview). Changes are submitted via:
+
+```http
+PUT http://localhost:3000/api/entrepreneurs/:id
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+```
+
+If no new image file is selected, the existing image is kept — the `image` field is only appended to the form data when a new file has been chosen.
+
+On a successful update, a confirmation message is shown and the user is redirected to `/mis-productos` after 1.5 seconds.
+
+<Warning>
+  Deleting a product from `MisProductos` is permanent. There is no way to recover a deleted product listing.
+</Warning>

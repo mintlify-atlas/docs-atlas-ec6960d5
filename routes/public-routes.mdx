@@ -1,0 +1,207 @@
+---
+title: "Public routes"
+description: "Routes accessible without authentication"
+---
+
+Public routes are accessible to any visitor regardless of whether they are logged in. They are split into two groups: routes rendered **inside** the shared `<Layout />` and a small set of **standalone** routes that render without a header or footer.
+
+## Layout wrapper
+
+The `<Layout />` component wraps every route declared as a child of `<Route element={<Layout />}>` in `App.jsx`. It provides the persistent navigation header and footer. All public catalog and informational pages live here.
+
+```jsx
+<Routes>
+  <Route element={<Layout />}>
+    <Route path="/" element={<Index />} />
+    <Route path="/productos" element={<Products />} />
+    <Route path="/productos/:id" element={<ProductDetail />} />
+    <Route path="/emprendedores" element={<Emprendedores />} />
+    <Route path="/terminos" element={<Terminos />} />
+    <Route path="/privacidad" element={<Privacidad />} />
+    <Route path="/ayuda" element={<FAQ />} />
+    {/* … protected routes also live here … */}
+  </Route>
+
+  {/* Standalone — no header/footer */}
+  <Route path="/auth" element={<Auth />} />
+  <Route path="/reset-password" element={<ResetPassword />} />
+  <Route path="/forgot-password" element={<ForgotPassword />} />
+</Routes>
+```
+
+---
+
+## Routes inside the layout
+
+<AccordionGroup>
+  <Accordion title="Home — /">
+    **Component:** `src/pages/Index/Index.jsx`
+
+    The home page renders two components in sequence:
+
+    ```jsx
+    function Index() {
+      return (
+        <>
+          <Hero />
+          <UltimosProductos />
+        </>
+      );
+    }
+    ```
+
+    - `<Hero />` — full-width banner section introducing SENAshopping.
+    - `<UltimosProductos />` — fetches and displays the most recently added products.
+  </Accordion>
+
+  <Accordion title="Products — /productos">
+    **Component:** `src/pages/Products/Products.jsx`
+
+    Displays the full product catalog. Accepts an optional `q` query parameter for text search:
+
+    ```
+    /productos?q=bolso
+    ```
+
+    The page reads `q` with `useSearchParams` and filters results client-side across `name`, `description`, `category`, and `entrepreneur` fields.
+
+    **Filter controls available in the UI:**
+
+    | Control | State variable | Behaviour |
+    |---------|---------------|-----------|
+    | Category dropdown | `filtroCategoria` | Filters by exact category match |
+    | Sort dropdown | `filtroOrden` | `precio_asc`, `precio_desc`, or `reciente` |
+    | Min price input | `precioMin` | Hides products below this value |
+    | Max price input | `precioMax` | Hides products above this value |
+    | Clear button | — | Resets all four states |
+
+    Products are fetched once from `GET /api/products` and all filtering happens in the browser. While loading, eight `<ProductSkeleton />` placeholders are shown.
+  </Accordion>
+
+  <Accordion title="Product detail — /productos/:id">
+    **Component:** `src/pages/ProductDetail/ProductDetail.jsx`
+
+    Fetches a single product from `GET /api/products/:id`. Displays:
+
+    - Product image, name, price (formatted as Colombian pesos), description, and specifications list.
+    - Entrepreneur name with a **Contactar emprendedor** button that opens a pre-filled WhatsApp link:
+
+    ```jsx
+    const handleContactClick = () => {
+      const phone = product.entrepreneur_phone.replace(/\D/g, "");
+      const message = encodeURIComponent(`Hola, me interesa tu producto: ${product.name}`);
+      window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
+    };
+    ```
+
+    **Reviews section:**
+
+    - Reviews are fetched from `GET /api/reviews/:id`.
+    - Authenticated users with role `usuario` who have not already commented can post a new review.
+    - Review authors can edit their own comment. Authors and administrators can delete any comment (administrators use the `DELETE /api/admin/reviews/:id` endpoint).
+    - Unauthenticated visitors see a prompt linking to `/auth`.
+
+    <Note>
+      Entrepreneurs and administrators do not see the "Deja tu comentario" form. Only users with role `usuario` who have not yet reviewed the product can submit a new comment.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Entrepreneurs — /emprendedores">
+    **Component:** `src/pages/ListaEmprendedores/ListaEmprendedores.jsx`
+
+    Fetches all registered entrepreneurs from `GET /api/entrepreneurs` and renders a responsive grid of cards. Each card shows:
+
+    - Avatar initial derived from `full_name`.
+    - Total product count.
+    - Up to four overlapping product image circles (additional products shown as `+N`).
+    - A **Ver productos** link that navigates to the product catalog pre-filtered by the entrepreneur's name:
+
+    ```jsx
+    <Link to={`/productos?q=${encodeURIComponent(e.full_name)}`}>
+      Ver productos
+    </Link>
+    ```
+  </Accordion>
+
+  <Accordion title="Terms — /terminos">
+    **Component:** `src/pages/Terminos/Terminos.jsx`
+
+    Static page displaying the platform's terms and conditions. Rendered inside the shared layout.
+  </Accordion>
+
+  <Accordion title="Privacy — /privacidad">
+    **Component:** `src/pages/Privacidad/Privacidad.jsx`
+
+    Static page displaying the platform's privacy policy. Rendered inside the shared layout.
+  </Accordion>
+
+  <Accordion title="FAQ — /ayuda">
+    **Component:** `src/pages/FAQ/FAQ.jsx`
+
+    Static frequently asked questions page. Rendered inside the shared layout.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Standalone routes (no layout)
+
+These three routes are declared as siblings of the `<Route element={<Layout />}>` block and therefore render without any header or footer.
+
+<AccordionGroup>
+  <Accordion title="Auth — /auth">
+    **Component:** `src/pages/Auth/Auth.jsx`
+
+    Combined login and registration page. Switches between two forms using an `activeTab` state (`"login"` or `"register"`).
+
+    **Login form** calls `loginUser(email, password)` from `authService`. On success it stores the JWT and user object in `localStorage` and navigates home (or back if `fromContact` state is set — see [Protected routes](/routes/protected-routes)).
+
+    **Registration form** collects:
+
+    | Field | Notes |
+    |-------|-------|
+    | `fullName` | Required |
+    | `email` | Required |
+    | `password` | Required |
+    | `role` | `usuario` or `emprendedor` |
+    | `phone` | Required only when role is `emprendedor`; prefixed with `+57` |
+
+    On success, `toast.success` is shown and the tab switches back to login.
+
+    The page detects `location.state.message` on mount and shows it as an info toast, then clears the state with `navigate(location.pathname, { replace: true })`.
+  </Accordion>
+
+  <Accordion title="Forgot password — /forgot-password">
+    **Component:** `src/pages/ForgotPassword/ForgotPassword.jsx`
+
+    Accepts an email address and posts to `POST /api/auth/forgot-password`. On success, the user is shown a confirmation message to check their inbox. On failure, the API error message is displayed.
+
+    ```jsx
+    const res = await fetch("http://localhost:3000/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    ```
+
+    A **← Volver al inicio de sesión** link returns the user to `/auth`.
+  </Accordion>
+
+  <Accordion title="Reset password — /reset-password">
+    **Component:** `src/pages/ResetPassword/ResetPassword.jsx`
+
+    Reads a `token` query parameter from the URL using `useSearchParams`. If no token is present, an error state is shown immediately with a link back to `/auth`.
+
+    When a valid token is found, the user is shown a form with two password fields (`newPassword` and `confirmPassword`). On success, the page shows a confirmation message and navigates to `/auth` after 2.5 seconds:
+
+    ```jsx
+    const token = searchParams.get("token");
+    // …
+    setTimeout(() => navigate("/auth"), 2500);
+    ```
+
+    <Warning>
+      The token in the URL query string is single-use and time-limited. If it has already been consumed or has expired, the API returns an error and the form displays the error message.
+    </Warning>
+  </Accordion>
+</AccordionGroup>

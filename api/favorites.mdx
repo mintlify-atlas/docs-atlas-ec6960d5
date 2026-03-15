@@ -1,0 +1,191 @@
+---
+title: "Favorites API"
+description: "Saving and removing favorite products"
+---
+
+<Info>
+  All favorites endpoints require authentication. Only users with the `usuario` role can save or remove favorites. The heart button is hidden for `emprendedor` and `administrador` roles.
+</Info>
+
+## Role restriction
+
+In `ProductCard.jsx`, the heart button is rendered only when the user is a `usuario` or not logged in:
+
+```javascript
+// src/components/ProductCard/ProductCard.jsx
+const showHeart = !user || user.role === "usuario";
+```
+
+Unauthenticated users who click the heart are redirected to `/auth`.
+
+---
+
+## GET /api/favorites
+
+Return the authenticated user's saved favorite products.
+
+This endpoint is called in two places: once in `ProductCard.jsx` on mount to check whether a product is already favorited, and once in `Favorites.jsx` to render the full favorites list.
+
+### Source
+
+```javascript
+// src/components/ProductCard/ProductCard.jsx
+useEffect(() => {
+  if (!token) return;
+
+  fetch(`http://localhost:3000/api/favorites`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then((res) => res.json())
+    .then((favorites) => {
+      const found = favorites.some((f) => f.id === id);
+      setIsFavorite(found);
+    })
+    .catch(() => {});
+}, [id, token]);
+```
+
+```javascript
+// src/pages/Favorites/Favorites.jsx
+fetch("http://localhost:3000/api/favorites", {
+  headers: { Authorization: `Bearer ${token}` },
+})
+  .then((res) => res.json())
+  .then(setFavorites)
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Response
+
+An array of product objects that the user has saved. Each object contains the same fields as the products list endpoint:
+
+<ResponseField name="id" type="string">
+  Product ID. Used by `ProductCard` to check `favorites.some((f) => f.id === id)`.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Product name.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  Price in COP.
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Product category.
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  Product image URL.
+</ResponseField>
+
+<ResponseField name="entrepreneur" type="string">
+  Full name of the entrepreneur.
+</ResponseField>
+
+<ResponseField name="entrepreneur_phone" type="string">
+  WhatsApp phone number of the entrepreneur.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/favorites \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## POST /api/favorites
+
+Add a product to the authenticated user's favorites.
+
+### Source
+
+```javascript
+// src/components/ProductCard/ProductCard.jsx
+await fetch(`http://localhost:3000/api/favorites`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify({ product_id: id }),
+});
+setIsFavorite(true);
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Request body
+
+<ParamField body="product_id" type="string" required>
+  The ID of the product to add to favorites.
+</ParamField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/favorites \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"product_id": "3"}'
+```
+
+---
+
+## DELETE /api/favorites/:id
+
+Remove a product from the authenticated user's favorites.
+
+### Source
+
+```javascript
+// src/components/ProductCard/ProductCard.jsx
+await fetch(`http://localhost:3000/api/favorites/${id}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${token}` },
+});
+setIsFavorite(false);
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The product ID to remove from favorites.
+</ParamField>
+
+### Example
+
+```bash
+curl -X DELETE http://localhost:3000/api/favorites/3 \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## Favorite state on ProductCard
+
+Each `ProductCard` loads the full favorites list on mount and checks whether the current product is in it:
+
+```javascript
+const found = favorites.some((f) => f.id === id);
+setIsFavorite(found);
+```
+
+The heart icon is filled when `isFavorite` is `true` and outlined when it is `false`. Clicking the heart toggles the state optimistically before the API call resolves.

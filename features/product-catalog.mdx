@@ -1,0 +1,106 @@
+---
+title: "Product catalog"
+description: "Browse, search, filter, and sort products from SENA entrepreneurs"
+---
+
+The product catalog is the main shopping surface of SENAshopping. It displays every published product from SENA entrepreneurs in a responsive grid, and lets buyers narrow results through a combination of full-text search, category filtering, price range inputs, and sort order — all without a page reload.
+
+## How browsing works
+
+When you open `/productos`, the catalog fetches the full product list from the API:
+
+```http
+GET http://localhost:3000/api/products
+```
+
+Each product in the response is rendered as a `ProductCard`. While the request is in flight, eight skeleton placeholder cards are shown to prevent layout shift.
+
+The homepage also surfaces the eight most recently added products through the `UltimosProductos` component, which calls a separate endpoint:
+
+```http
+GET http://localhost:3000/api/products/latest
+```
+
+A "Ver todos" link from the homepage leads to the full catalog.
+
+## Search
+
+The search bar appends a `q` query parameter to the URL (e.g. `/productos?q=bolso`). The catalog reads this parameter with React Router's `useSearchParams` and filters the already-loaded product list client-side. The search matches against four fields:
+
+| Field | Example |
+|---|---|
+| `name` | Bolso artesanal |
+| `description` | Cuero genuino |
+| `category` | Accesorios |
+| `entrepreneur` | Juan García |
+
+Matching is case-insensitive.
+
+## Filter panel
+
+A filter bar sits above the product grid. Its controls operate on the already-fetched product list without making additional API calls.
+
+<AccordionGroup>
+  <Accordion title="Category filter">
+    A dropdown is populated with the unique categories present in the current product list. Selecting a category hides all products that do not belong to it. The default option "Todas las categorías" shows everything.
+  </Accordion>
+
+  <Accordion title="Sort order">
+    The sort dropdown offers three options:
+
+    | Option label | Internal value | Behaviour |
+    |---|---|---|
+    | Menor precio | `precio_asc` | Ascending by `price` |
+    | Mayor precio | `precio_desc` | Descending by `price` |
+    | Más reciente | `reciente` | Descending by `id` |
+  </Accordion>
+
+  <Accordion title="Price range">
+    Two number inputs accept a minimum and maximum price in COP. Both are optional and independent — you can set only a minimum, only a maximum, or both. Products outside the range are hidden immediately as you type.
+  </Accordion>
+</AccordionGroup>
+
+### Clearing filters
+
+When any filter is active, a "✕ Limpiar" button appears in the filter bar. Clicking it resets the category, sort order, minimum price, and maximum price to their default (empty) values, restoring the full result set.
+
+## ProductCard
+
+Each card in the grid presents the following information and actions:
+
+<CardGroup cols={2}>
+  <Card title="Product image" icon="image">
+    Full-width image sourced from `image_url`. Clicking anywhere on the card navigates to `/productos/:id` for the detail view.
+  </Card>
+  <Card title="Category badge" icon="tag">
+    Overlaid on the image. Displays the product's category string.
+  </Card>
+  <Card title="Heart button" icon="heart">
+    Visible only to `usuario` role accounts (hidden for emprendedores and admins). Toggles the product in and out of the user's saved favorites. Filled when the product is already a favorite.
+  </Card>
+  <Card title="Entrepreneur name" icon="user">
+    Displayed below the product title as secondary metadata.
+  </Card>
+  <Card title="Price" icon="circle-dollar-sign">
+    Formatted in Colombian pesos with `toLocaleString('es-CO')`, e.g. `$85.000`.
+  </Card>
+  <Card title="WhatsApp contact button" icon="message-circle">
+    Opens a pre-filled WhatsApp chat to the entrepreneur's phone number with the message: `Hola, me interesa tu producto: {name}`.
+  </Card>
+</CardGroup>
+
+## Loading state
+
+During the initial API fetch, `loading` is `true` and the grid renders eight `ProductSkeleton` components instead of cards. This prevents the page from appearing empty while data loads.
+
+## Empty state
+
+If the active filters produce zero results, the grid is replaced with the message:
+
+> No se encontraron productos con los filtros seleccionados
+
+A secondary "Limpiar filtros" button is shown below the message so the user can clear all filters in one click without scrolling back up to the filter bar.
+
+<Note>
+  If the API call itself fails, an error paragraph is rendered in place of the entire page: `Error al cargar los productos`.
+</Note>

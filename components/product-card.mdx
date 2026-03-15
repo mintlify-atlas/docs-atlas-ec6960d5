@@ -1,0 +1,239 @@
+---
+title: "ProductCard"
+description: "Displays a single product in the catalog grid"
+---
+
+`ProductCard` is the core display unit for products across Sena Shopping. It renders a product image, category badge, name, entrepreneur name, price, a favorites toggle, and a WhatsApp contact button. Clicking anywhere on the card navigates to the product detail page.
+
+## Props
+
+<ParamField path="id" type="number" required>
+  Unique product identifier. Used for navigation (`/productos/:id`) and for querying the favorites API.
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  Display name of the product. Rendered as the card title and included in the WhatsApp message.
+</ParamField>
+
+<ParamField path="price" type="number" required>
+  Product price in Colombian pesos. Formatted with `Number(price).toLocaleString("es-CO")` before display.
+</ParamField>
+
+<ParamField path="image" type="string" required>
+  URL of the product image. Rendered in a square 1:1 aspect-ratio container with `object-fit: cover`.
+</ParamField>
+
+<ParamField path="entrepreneur" type="string" required>
+  Name of the entrepreneur who created the product. Displayed below the product title as metadata.
+</ParamField>
+
+<ParamField path="category" type="string" required>
+  Product category. Displayed as a green badge overlaid on the top-right corner of the image.
+</ParamField>
+
+<ParamField path="entrepreneur_phone" type="string" required>
+  Phone number used to build the WhatsApp contact URL. All non-digit characters are stripped before use.
+</ParamField>
+
+## Source
+
+```jsx ProductCard.jsx
+import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Heart } from "lucide-react";
+import styles from "./ProductCard.module.css";
+
+function ProductCard({
+  id,
+  name,
+  price,
+  image,
+  entrepreneur,
+  category,
+  entrepreneur_phone,
+}) {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+
+  const token = localStorage.getItem("token");
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem("user");
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+
+    fetch(`http://localhost:3000/api/favorites`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((favorites) => {
+        const found = favorites.some((f) => f.id === id);
+        setIsFavorite(found);
+      })
+      .catch(() => {});
+  }, [id, token]);
+
+  const handleCardClick = () => {
+    navigate(`/productos/${id}`);
+  };
+
+  const handleFavoriteClick = async (e) => {
+    e.stopPropagation();
+
+    if (!user) {
+      navigate("/auth", {
+        state: { message: "Ingresa para poder guardar tus favoritos" },
+      });
+      return;
+    }
+
+    try {
+      if (isFavorite) {
+        await fetch(`http://localhost:3000/api/favorites/${id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setIsFavorite(false);
+      } else {
+        await fetch(`http://localhost:3000/api/favorites`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ product_id: id }),
+        });
+        setIsFavorite(true);
+      }
+    } catch {
+      console.error("Error al actualizar favorito");
+    }
+  };
+
+  const handleContactClick = (e) => {
+    e.stopPropagation();
+
+    const phone = entrepreneur_phone.replace(/\D/g, "");
+    const message = encodeURIComponent(
+      `Hola, me interesa tu producto: ${name}`
+    );
+
+    window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
+  };
+
+  const showHeart = !user || user.role === "usuario";
+
+  return (
+    <div className={styles.card} onClick={handleCardClick}>
+      <div className={styles.imageWrapper}>
+        <img src={image} alt={name} />
+        <span className={styles.category}>{category}</span>
+
+        {showHeart && (
+          <button
+            type="button"
+            onClick={handleFavoriteClick}
+            className={`${styles.heartButton} ${
+              isFavorite ? styles.favoriteActive : ""
+            }`}
+          >
+            <Heart size={20} fill={isFavorite ? "currentColor" : "none"} />
+          </button>
+        )}
+      </div>
+
+      <div className={styles.content}>
+        <h3 className={styles.title}>{name}</h3>
+        <p className={styles.meta}>{entrepreneur}</p>
+
+        <div className={styles.footer}>
+          <span className={styles.price}>
+            ${Number(price).toLocaleString("es-CO")}
+          </span>
+
+          <button
+            type="button"
+            className={styles.button}
+            onClick={handleContactClick}
+          >
+            Contactar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default ProductCard;
+```
+
+## Features
+
+### Card click navigation
+
+Clicking anywhere on the card calls `navigate(`/productos/${id}`)`. Both the favorites button and the contact button call `e.stopPropagation()` to prevent the card click from also firing.
+
+### Favorites toggle
+
+On mount, `ProductCard` fetches `GET /api/favorites` to check whether this product is already in the current user's favorites list. The heart icon reflects that state.
+
+<Tabs>
+  <Tab title="Add favorite">
+    ```http
+    POST /api/favorites
+    Authorization: Bearer <token>
+    Content-Type: application/json
+
+    { "product_id": 42 }
+    ```
+  </Tab>
+  <Tab title="Remove favorite">
+    ```http
+    DELETE /api/favorites/42
+    Authorization: Bearer <token>
+    ```
+  </Tab>
+  <Tab title="List favorites">
+    ```http
+    GET /api/favorites
+    Authorization: Bearer <token>
+    ```
+  </Tab>
+</Tabs>
+
+If the user is not logged in and clicks the heart, they are redirected to `/auth` with a state message.
+
+### Role-based heart visibility
+
+The heart button is only rendered when `showHeart` is `true`:
+
+```jsx
+const showHeart = !user || user.role === "usuario";
+```
+
+This hides the favorites button for entrepreneurs and administrators, who manage products rather than save them.
+
+### WhatsApp contact
+
+The "Contactar" button strips all non-digit characters from `entrepreneur_phone` and opens a pre-filled WhatsApp chat:
+
+```javascript
+const phone = entrepreneur_phone.replace(/\D/g, "");
+const message = encodeURIComponent(`Hola, me interesa tu producto: ${name}`);
+window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
+```
+
+### Price formatting
+
+Prices are formatted for the Colombian locale:
+
+```javascript
+${Number(price).toLocaleString("es-CO")}
+// 15000 → "15.000"
+```

@@ -1,0 +1,130 @@
+---
+title: "ProtectedRoute"
+description: "Route guard for authenticated and role-restricted pages"
+---
+
+`ProtectedRoute` is a wrapper component that prevents unauthenticated or unauthorized users from accessing protected pages. It reads the user's session from localStorage and redirects if the required conditions are not met.
+
+## Source
+
+```jsx ProtectedRoute.jsx
+import { Navigate } from "react-router-dom";
+
+const ProtectedRoute = ({ children, requiredRole }) => {
+  const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  if (!token) return <Navigate to="/auth" replace />;
+
+  if (requiredRole && user?.role !== requiredRole) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+};
+
+export default ProtectedRoute;
+```
+
+## Props
+
+<ParamField path="children" type="ReactNode" required>
+  The component or element to render when the user passes all auth checks.
+</ParamField>
+
+<ParamField path="requiredRole" type="string">
+  When provided, the authenticated user's `role` must exactly match this value. If the role does not match, the user is redirected to `/`.
+</ParamField>
+
+## Behavior
+
+`ProtectedRoute` applies two checks in order:
+
+1. **Authentication check** — reads `token` from localStorage. If absent, redirects to `/auth`.
+2. **Role check** — if `requiredRole` is set, reads the `user` object from localStorage and compares `user.role` to `requiredRole`. If they do not match, redirects to `/`.
+
+If both checks pass, `children` is rendered.
+
+<Note>
+  Use `requiredRole` only when a page must be restricted to a single role (e.g. admin-only pages). For pages that any authenticated user can access regardless of role, omit `requiredRole`.
+</Note>
+
+## Usage examples
+
+The following examples are taken directly from `App.jsx`.
+
+### Any authenticated user
+
+Wrapping a route without `requiredRole` allows any logged-in user to access it:
+
+```jsx App.jsx (excerpt)
+<Route
+  path="/perfil"
+  element={
+    <ProtectedRoute>
+      <Perfil />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/favoritos"
+  element={
+    <ProtectedRoute>
+      <Favorites />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/mis-productos"
+  element={
+    <ProtectedRoute>
+      <MisProductos />
+    </ProtectedRoute>
+  }
+/>
+```
+
+### Role-restricted (administrator only)
+
+Passing `requiredRole="administrador"` restricts the route to users with the admin role. Any other authenticated user is redirected to `/`:
+
+```jsx App.jsx (excerpt)
+<Route
+  path="/admin"
+  element={
+    <ProtectedRoute requiredRole="administrador">
+      <Dashboard />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/productos"
+  element={
+    <ProtectedRoute requiredRole="administrador">
+      <GestionarProductos />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/usuarios"
+  element={
+    <ProtectedRoute requiredRole="administrador">
+      <GestionarUsuarios />
+    </ProtectedRoute>
+  }
+/>
+```
+
+## Role values
+
+The application uses three role strings, stored in the `user` object in localStorage:
+
+| Role | Description |
+|---|---|
+| `usuario` | Regular buyer. Can save favorites and view their profile. |
+| `emprendedor` | Seller. Can create, edit, and manage their own products. |
+| `administrador` | Site admin. Full access to admin dashboard and management pages. |

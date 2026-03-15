@@ -1,0 +1,212 @@
+---
+title: "Protected routes"
+description: "Routes requiring authentication or specific roles"
+---
+
+Protected routes are guarded by the `ProtectedRoute` component. Any route that requires a logged-in user wraps its page component in `<ProtectedRoute>`; routes that also require a specific role pass the `requiredRole` prop.
+
+## How ProtectedRoute works
+
+`ProtectedRoute` is a lightweight wrapper that reads session data synchronously from `localStorage` and performs a redirect before the wrapped component ever renders.
+
+```jsx
+// src/components/ProtectedRoute/ProtectedRoute.jsx
+import { Navigate } from "react-router-dom";
+
+const ProtectedRoute = ({ children, requiredRole }) => {
+  const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  if (!token) return <Navigate to="/auth" replace />;
+
+  if (requiredRole && user?.role !== requiredRole) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+};
+
+export default ProtectedRoute;
+```
+
+### Authentication check
+
+If `token` is absent from `localStorage`, the visitor is redirected to `/auth` with `replace`, so the protected URL is not added to the browser history stack.
+
+### Role check
+
+If the `requiredRole` prop is set and the stored `user.role` does not match, the visitor is redirected to `/` (home) with `replace`. This applies to all three admin routes.
+
+<Note>
+  Session data (`token` and `user`) is written to `localStorage` by the login handler in `Auth.jsx`:
+
+  ```jsx
+  localStorage.setItem("token", data.token);
+  localStorage.setItem("user", JSON.stringify(data.user));
+  ```
+
+  A global `fetch` interceptor in `App.jsx` clears both keys and redirects to `/auth` whenever any API call returns a `401 Unauthorized` response.
+</Note>
+
+---
+
+## Protected route table
+
+| Path | Component | `requiredRole` | Description |
+|------|-----------|:--------------:|-------------|
+| `/emprendedor/crear-producto` | `CrearProducto` | *(any auth)* | Publish a new product |
+| `/mis-productos` | `MisProductos` | *(any auth)* | Manage the authenticated entrepreneur's published products |
+| `/emprendedor/editar-producto/:id` | `EditarProducto` | *(any auth)* | Edit an existing product by ID |
+| `/perfil` | `Perfil` | *(any auth)* | Personal profile, password change, role upgrade, account deactivation |
+| `/favoritos` | `Favorites` | *(any auth)* | Saved favourite products |
+| `/admin` | `Dashboard` | `administrador` | Platform stats overview and PDF report |
+| `/admin/productos` | `GestionarProductos` | `administrador` | Product moderation table |
+| `/admin/usuarios` | `GestionarUsuarios` | `administrador` | User management and entrepreneur approval |
+
+---
+
+## Behavior on unauthorized access
+
+<Tabs>
+  <Tab title="Unauthenticated">
+    A visitor with no `token` in `localStorage` who navigates to any protected route is immediately redirected to `/auth`.
+
+    ```jsx
+    if (!token) return <Navigate to="/auth" replace />;
+    ```
+
+    After logging in, the default post-login destination is `/` (home). However, if the page that triggered the redirect passed `fromContact: true` in router state, the login handler navigates back to the previous page:
+
+    ```jsx
+    if (location.state?.fromContact) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+    ```
+  </Tab>
+  <Tab title="Wrong role">
+    An authenticated user whose `user.role` does not match the `requiredRole` prop is redirected to `/` (home).
+
+    ```jsx
+    if (requiredRole && user?.role !== requiredRole) {
+      return <Navigate to="/" replace />;
+    }
+    ```
+
+    For example, a user with role `emprendedor` visiting `/admin` is silently sent to the home page — no error page is shown.
+  </Tab>
+</Tabs>
+
+---
+
+## The `fromContact` pattern
+
+Some interactions on public pages (for example, posting a review on a product detail page) require authentication. When an unauthenticated user triggers such an action, the code can navigate to `/auth` while attaching state:
+
+```jsx
+// In ProductDetail.jsx — redirect to login before allowing a review
+if (!token) {
+  navigate("/auth");
+  return;
+}
+```
+
+For richer flows, `location.state.fromContact` can be set so the `Auth` page activates the login tab immediately and the login handler returns the user to the originating page:
+
+```jsx
+// Auth.jsx — detecting the fromContact flag
+if (location.state?.fromContact) {
+  setActiveTab("login");
+}
+
+// Auth.jsx — after successful login
+if (location.state?.fromContact) {
+  navigate(-1);
+} else {
+  navigate("/");
+}
+```
+
+---
+
+## Page details
+
+<AccordionGroup>
+  <Accordion title="CrearProducto — /emprendedor/crear-producto">
+    Allows entrepreneurs to publish a new product. Submits a `multipart/form-data` POST to `POST /api/products` with the JWT in the `Authorization` header.
+
+    Fields: name, description, price (COP), category (loaded from `GET /api/categories`), optional key-value specifications, and a product image (JPG or PNG, max 5 MB).
+
+    On success the form is reset. On failure, the API error message is displayed inline.
+  </Accordion>
+
+  <Accordion title="MisProductos — /mis-productos">
+    Lists all products belonging to the authenticated user, fetched from `GET /api/entrepreneurs/mis-productos`. Each card shows the product image, status badge, category, name, and price.
+
+    Actions available per product:
+
+    - **Editar** — navigates to `/emprendedor/editar-producto/:id`.
+    - **Eliminar** — opens a confirmation modal before calling `DELETE /api/entrepreneurs/:id`.
+
+    A top bar shortcut links to `/emprendedor/crear-producto` to publish a new product.
+  </Accordion>
+
+  <Accordion title="EditarProducto — /emprendedor/editar-producto/:id">
+    Pre-fills the same form as `CrearProducto` with data from `GET /api/products/:id`. Submits changes as a `multipart/form-data` PUT to `PUT /api/entrepreneurs/:id`.
+
+    The image field is optional on edit — if no new file is selected, the existing image is preserved. On success, the page waits 1.5 seconds and then navigates to `/mis-productos`:
+
+    ```jsx
+    setTimeout(() => navigate("/mis-productos"), 1500);
+    ```
+  </Accordion>
+
+  <Accordion title="Perfil — /perfil">
+    Provides four capabilities for the authenticated user:
+
+    1. **Update personal info** — name, email, and phone via `PUT /api/users/perfil`. The updated values are also written back to `localStorage`.
+    2. **Change password** — collapsible form that calls `PUT /api/users/cambiar-password` with `currentPassword`, `newPassword`, and `confirmPassword`.
+    3. **Request entrepreneur role** — shown only to users with role `usuario`. Requires a phone number to be saved first. Calls `PUT /api/users/solicitar-vendedor`, then updates `localStorage` to reflect the `emprendedor` role and `pendiente` status.
+    4. **Deactivate account** — confirms via modal before calling `PUT /api/users/darse-de-baja`. On success, clears `localStorage` and redirects to `/auth`.
+
+    <Warning>
+      For entrepreneurs, account deactivation also permanently deletes all their published products.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Favorites — /favoritos">
+    Fetches saved favourites from `GET /api/favorites` and renders them using the shared `<ProductCard />` component. An empty state with a link to `/productos` is shown when no favourites exist.
+  </Accordion>
+
+  <Accordion title="Dashboard — /admin">
+    Requires `requiredRole="administrador"`. Fetches platform statistics from `GET /api/admin/stats`, which returns:
+
+    - `totalUsuarios`, `totalEmprendedores`, `pendientes`, `totalProductos`, `totalFavoritos`
+    - `productosPorCategoria` — array of `{ categoria, total }`
+    - `ultimosUsuarios` — recent registrations with name, email, role, and status
+
+    A **Descargar reporte PDF** button generates a formatted PDF report using `jsPDF` and `jspdf-autotable`, with the SENAshopping logo fetched from Cloudinary and converted to Base64.
+  </Accordion>
+
+  <Accordion title="GestionarProductos — /admin/productos">
+    Requires `requiredRole="administrador"`. Fetches all products from `GET /api/admin/productos` and displays them in a table with columns: product thumbnail + name, entrepreneur, category, price, and actions.
+
+    - A category dropdown filters the table client-side.
+    - **Ver** opens the public product detail in a new tab.
+    - **Eliminar** confirms via modal before calling `DELETE /api/admin/productos/:id`.
+  </Accordion>
+
+  <Accordion title="GestionarUsuarios — /admin/usuarios">
+    Requires `requiredRole="administrador"`. Fetches all users from `GET /api/users` and splits them into two sections:
+
+    **Pendientes de aprobación** — cards for entrepreneurs with `status === "pendiente"`:
+    - **Aprobar** sets status to `activo` via `PUT /api/users/:id/status`.
+    - **Rechazar** sets status to `inactivo`.
+
+    **Todos los usuarios** — table of all other users:
+    - Active users can be **Bloqueado** (sets status to `bloqueado`).
+    - Blocked users can be **Desbloqueado** (sets status to `activo`).
+    - Inactive users can be **Activado** (sets status to `activo`).
+  </Accordion>
+</AccordionGroup>

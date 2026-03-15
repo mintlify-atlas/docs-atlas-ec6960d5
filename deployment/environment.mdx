@@ -1,0 +1,140 @@
+---
+title: "Environment configuration"
+description: "Configuring the backend API URL and environment settings"
+---
+
+## Current state
+
+The backend API base URL is hardcoded throughout the codebase. There is no `.env` file or use of Vite's environment variable system in the current source. Every API call points directly to `http://localhost:3000/api`.
+
+Known hardcoded occurrences:
+
+| File | Hardcoded value |
+|---|---|
+| `src/services/authService.js` | `http://localhost:3000/api/auth` |
+| `src/pages/Admin/Dashboard.jsx` | `http://localhost:3000/api/admin/stats` |
+| `src/components/ProductCard/ProductCard.jsx` | `http://localhost:3000/api/favorites` (GET, POST, DELETE) |
+| `src/App.jsx` | `localhost:3000` (401 interceptor check) |
+
+Additional component and page files across the app make direct `fetch()` calls to `http://localhost:3000/api/products` and other endpoints.
+
+<Warning>
+  Deploying without replacing these hardcoded values means every user's browser will try to reach `localhost:3000` — their own machine — instead of the production server. All API calls will fail silently or with network errors.
+</Warning>
+
+## Recommended migration to environment variables
+
+Vite has built-in support for `.env` files. Migrating to environment variables makes it possible to configure the API URL per environment without modifying source files.
+
+<Steps>
+  <Step title="Create a .env file">
+    In the project root, create a `.env` file:
+
+    ```bash .env
+    VITE_API_URL=http://localhost:3000/api
+    ```
+
+    For production, create `.env.production`:
+
+    ```bash .env.production
+    VITE_API_URL=https://your-backend.example.com/api
+    ```
+  </Step>
+
+  <Step title="Access the variable in source code">
+    Vite exposes `VITE_`-prefixed variables via `import.meta.env`:
+
+    ```js
+    import.meta.env.VITE_API_URL
+    ```
+  </Step>
+
+  <Step title="Refactor authService.js">
+    Replace the hardcoded constant:
+
+    ```js src/services/authService.js
+    // Before
+    const API_URL = "http://localhost:3000/api/auth";
+
+    // After
+    const API_URL = `${import.meta.env.VITE_API_URL}/auth`;
+    ```
+
+    Apply the same pattern to every other hardcoded API URL in the codebase.
+  </Step>
+
+  <Step title="Update the 401 interceptor in App.jsx">
+    The global fetch interceptor in `src/App.jsx` currently checks for the literal string `localhost:3000` to detect expired sessions. Update it to use the env variable:
+
+    ```jsx src/App.jsx
+    // Before
+    if (typeof url === "string" && url.includes("localhost:3000")) {
+
+    // After
+    if (typeof url === "string" && url.includes(import.meta.env.VITE_API_URL)) {
+    ```
+  </Step>
+</Steps>
+
+## Vite environment variable rules
+
+- Variable names **must** be prefixed with `VITE_` to be exposed to the browser bundle. Variables without this prefix are only available in Vite config files and Node.js build scripts — never in component code.
+- Access variables with `import.meta.env.VITE_*` (not `process.env`).
+- Use `.env.local` for personal local overrides. This file is gitignored by default via the `*.local` entry in `.gitignore`.
+- Use `.env.production` to set values that apply when `npm run build` is run. Vite automatically loads it during production builds.
+- Use `.env.development` to set values used only during `npm run dev`.
+
+### Environment file purposes
+
+| File | When it loads | Should be committed |
+|---|---|---|
+| `.env` | Always (all modes) | Yes — safe defaults only, no secrets |
+| `.env.local` | Always, overrides `.env` | No — personal overrides, gitignored |
+| `.env.development` | `npm run dev` only | Yes |
+| `.env.production` | `npm run build` only | Yes — if no secrets are present |
+
+<Note>
+  The current `.gitignore` includes `*.local`, which covers `.env.local`. No other `.env` files are listed, meaning `.env`, `.env.development`, and `.env.production` would be committed if added. Do not store API keys, database credentials, or other secrets in these files.
+</Note>
+
+## External service: Cloudinary
+
+The admin PDF report feature in `src/pages/Admin/Dashboard.jsx` loads the application logo from a hardcoded Cloudinary URL:
+
+```js src/pages/Admin/Dashboard.jsx
+const logoBase64 = await getBase64FromUrl(
+  "https://res.cloudinary.com/dehcso9iq/image/upload/v1772043417/logo_hcvxwf.png"
+);
+```
+
+This URL is fetched at runtime when an admin generates a report. If the Cloudinary asset is deleted or the URL changes, the PDF header falls back to rendering the text "SENAshopping" instead — the error is caught and handled gracefully.
+
+If you need to change the logo, update this URL or move it to an environment variable (e.g. `VITE_LOGO_URL`).
+
+## JWT and session storage
+
+The app stores authentication state in `localStorage` after a successful login:
+
+| Key | Value |
+|---|---|
+| `token` | JWT returned by `POST /api/auth/login` |
+| `user` | JSON-serialized user object (id, name, email, role) |
+
+Both keys are read directly throughout the app via `localStorage.getItem("token")` and `localStorage.getItem("user")`.
+
+There is no client-side token expiry check or refresh mechanism. Session expiry is handled entirely by the backend returning a `401` response. The global interceptor in `src/App.jsx` listens for `401` responses and clears both keys before redirecting to `/auth`:
+
+```jsx src/App.jsx
+if (response.status === 401) {
+  const url = args[0];
+  if (typeof url === "string" && url.includes("localhost:3000")) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/auth";
+  }
+}
+```
+
+<Note>
+  After migrating to environment variables, update the `url.includes("localhost:3000")` check to `url.includes(import.meta.env.VITE_API_URL)` so the interceptor continues to work in production.
+</Note>

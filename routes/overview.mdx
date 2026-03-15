@@ -1,0 +1,65 @@
+---
+title: "Routes overview"
+description: "Complete reference of all routes in Sena Shopping"
+---
+
+Sena Shopping uses **React Router v7** (`react-router-dom`) for client-side routing. All routes are declared in `src/App.jsx` inside a single `<Routes>` tree. Most routes are wrapped in a shared `<Layout />` component that renders the persistent header and footer. Routes outside the layout (authentication and password flows) render as standalone full-page views.
+
+A global `fetch` interceptor in `App.jsx` listens for `401` responses from `localhost:3000`. When one is detected, both `token` and `user` are removed from `localStorage` and the user is redirected to `/auth`:
+
+```jsx
+window.fetch = async (...args) => {
+  const response = await originalFetch(...args);
+
+  if (response.status === 401) {
+    const url = args[0];
+    if (typeof url === "string" && url.includes("localhost:3000")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/auth";
+    }
+  }
+
+  return response;
+};
+```
+
+A `<SplashScreen />` is shown for 2.5 seconds on first load, and `<ScrollToTop />` resets scroll position on every route change.
+
+## Complete route table
+
+| Path | Component | Auth required | Role required | Description |
+|------|-----------|:-------------:|:-------------:|-------------|
+| `/` | `Index` | No | — | Home page with hero banner and latest products |
+| `/productos` | `Products` | No | — | Full product catalog with search, category, price, and sort filters |
+| `/productos/:id` | `ProductDetail` | No | — | Single product view with specifications, entrepreneur contact, and reviews |
+| `/emprendedores` | `ListaEmprendedores` | No | — | Grid of all registered entrepreneurs with product previews |
+| `/terminos` | `Terminos` | No | — | Terms and conditions |
+| `/privacidad` | `Privacidad` | No | — | Privacy policy |
+| `/ayuda` | `FAQ` | No | — | Frequently asked questions |
+| `/auth` | `Auth` | No | — | Login and registration (no Layout) |
+| `/forgot-password` | `ForgotPassword` | No | — | Email submission to request a password reset link (no Layout) |
+| `/reset-password` | `ResetPassword` | No | — | Token-based password reset form (no Layout) |
+| `/emprendedor/crear-producto` | `CrearProducto` | Yes | `emprendedor` | Form to publish a new product |
+| `/mis-productos` | `MisProductos` | Yes | any | Dashboard listing the authenticated entrepreneur's products |
+| `/emprendedor/editar-producto/:id` | `EditarProducto` | Yes | any | Edit an existing product by ID |
+| `/perfil` | `Perfil` | Yes | any | View and edit personal profile, change password, request entrepreneur role, deactivate account |
+| `/favoritos` | `Favorites` | Yes | any | Saved favourite products for the authenticated user |
+| `/admin` | `Dashboard` | Yes | `administrador` | Admin overview dashboard with stats and PDF report export |
+| `/admin/productos` | `GestionarProductos` | Yes | `administrador` | Admin product moderation table with category filter and delete |
+| `/admin/usuarios` | `GestionarUsuarios` | Yes | `administrador` | Admin user management: approve entrepreneurs, block/unblock accounts |
+
+<Note>
+  Routes marked **no Layout** render without the shared header and footer. They are declared as siblings of the `<Route element={<Layout />}>` parent in `App.jsx`.
+</Note>
+
+## Further reading
+
+<CardGroup cols={2}>
+  <Card title="Public routes" icon="globe" href="/routes/public-routes">
+    Detailed breakdown of every route accessible without authentication.
+  </Card>
+  <Card title="Protected routes" icon="lock" href="/routes/protected-routes">
+    How `ProtectedRoute` works and the role-based access model.
+  </Card>
+</CardGroup>

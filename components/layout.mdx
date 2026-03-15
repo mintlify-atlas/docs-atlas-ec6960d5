@@ -1,0 +1,127 @@
+---
+title: "Layout"
+description: "The shared page wrapper providing Header and Footer"
+---
+
+`Layout` is the top-level wrapper component used by all main application routes. It renders the `Header`, then the current page via React Router's `<Outlet />`, then the `Footer`. Routes that sit outside `Layout` (such as the auth pages) render without navigation chrome.
+
+## Source
+
+```jsx Layout.jsx
+import Header from "../Header/Header";
+import Footer from "../Footer/Footer";
+import { Outlet } from "react-router-dom";
+
+function Layout() {
+  return (
+    <>
+      <Header />
+      <Outlet />
+      <Footer />
+    </>
+  );
+}
+
+export default Layout;
+```
+
+## How it works
+
+`Layout` is registered as a parent `<Route>` in `App.jsx`. All child routes nested inside it share the same Header and Footer:
+
+```jsx App.jsx (excerpt)
+<Routes>
+  <Route element={<Layout />}>
+    <Route path="/" element={<Index />} />
+    <Route path="/productos" element={<Products />} />
+    <Route path="/productos/:id" element={<ProductDetail />} />
+    <Route path="/emprendedores" element={<Emprendedores />} />
+    {/* ... protected routes ... */}
+    <Route path="/terminos" element={<Terminos />} />
+    <Route path="/privacidad" element={<Privacidad />} />
+    <Route path="/ayuda" element={<FAQ />} />
+  </Route>
+
+  {/* Standalone — no Header/Footer */}
+  <Route path="/auth" element={<Auth />} />
+  <Route path="/reset-password" element={<ResetPassword />} />
+  <Route path="/forgot-password" element={<ForgotPassword />} />
+</Routes>
+```
+
+<Note>
+  Auth, ForgotPassword, and ResetPassword render outside of `Layout` intentionally so they can display a focused, distraction-free interface.
+</Note>
+
+## Header
+
+`Header` (`components/Header/Header.jsx`) renders the full top navigation bar. It is stateful and handles:
+
+- **Logo** — links to `/`
+- **Desktop search bar** — with debounced autocomplete suggestions via `GET /api/products/suggestions?q=...`
+- **Navigation links** — Productos (`/productos`) and Emprendedores (`/emprendedores`)
+- **User menu** — an avatar dropdown with role-aware links:
+  - `usuario` — Mi perfil, Favoritos
+  - `emprendedor` — Mi perfil, Mis productos, Crear producto
+  - `administrador` — Panel admin, Gestionar usuarios, Gestionar productos
+- **Mobile menu** — hamburger toggle with the same links and a search modal
+- **Session management** — reads `user` from localStorage; `handleLogout` clears localStorage and redirects to `/`
+
+## Footer
+
+`Footer` (`components/Footer/Footer.jsx`) renders a four-column footer:
+
+| Column | Content |
+|---|---|
+| Brand | Logo and short platform description |
+| Quick links | Productos, Emprendedores, Vender |
+| Support | FAQ, Términos y condiciones, Política de privacidad |
+| Contact | Email, phone number, city |
+
+A copyright line is rendered below the columns:
+
+```jsx Footer.jsx (excerpt)
+<div className={styles.bottom}>
+  © 2026 SENAshopping. Proyecto académico. No afiliado oficialmente al
+  Servicio Nacional de Aprendizaje (SENA).
+</div>
+```
+
+## SplashScreen
+
+`SplashScreen` (`components/SplashScreen/SplashScreen.jsx`) is a full-screen overlay that displays the SENA Shopping logo and an animated loading bar. It is rendered in `App.jsx` and removed after 2500 ms:
+
+```jsx App.jsx (excerpt)
+const [showSplash, setShowSplash] = useState(true);
+
+useEffect(() => {
+  const timer = setTimeout(() => setShowSplash(false), 2500);
+  return () => clearTimeout(timer);
+}, []);
+
+return (
+  <>
+    {showSplash && <SplashScreen />}
+    {/* ... routes */}
+  </>
+);
+```
+
+## ScrollToTop
+
+`ScrollToTop` (`components/ScrollToTop/ScrollToTop.jsx`) is a renderless utility component placed directly inside `App`. It calls `window.scrollTo(0, 0)` every time the route pathname changes, so users always start at the top of a new page.
+
+```jsx ScrollToTop.jsx
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
+export default function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+```

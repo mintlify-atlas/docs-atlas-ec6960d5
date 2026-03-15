@@ -1,0 +1,74 @@
+---
+title: "Introduction"
+description: "Sena Shopping — the React-based marketplace for SENA entrepreneurs"
+---
+
+Sena Shopping is an open-source e-commerce frontend built for entrepreneurs in Colombia's **SENA** (Servicio Nacional de Aprendizaje) program. It connects buyers with SENA-trained entrepreneurs by providing a product marketplace where shoppers can discover items, save favorites, and reach sellers directly through WhatsApp.
+
+## Key capabilities
+
+<CardGroup cols={2}>
+  <Card title="Product discovery" icon="magnifying-glass">
+    Browse and filter the full product catalog. Each listing includes a detail
+    page with images, description, price, and direct contact options.
+  </Card>
+  <Card title="WhatsApp contact" icon="message">
+    Buyers contact entrepreneurs directly via WhatsApp from any product detail
+    page — no in-app messaging required.
+  </Card>
+  <Card title="Favorites" icon="heart">
+    Authenticated users can save products to a personal favorites list for
+    quick access later.
+  </Card>
+  <Card title="Entrepreneur portal" icon="store">
+    Entrepreneurs manage their own product listings: create, edit, and delete
+    products through a dedicated portal.
+  </Card>
+  <Card title="Admin dashboard" icon="chart-bar">
+    Administrators access a dashboard with platform analytics, full product
+    management, and user management tools including PDF report export.
+  </Card>
+  <Card title="PDF exports" icon="file">
+    The admin dashboard uses **jsPDF** and **jspdf-autotable** to generate
+    downloadable reports from the platform data.
+  </Card>
+</CardGroup>
+
+## User roles
+
+| Role | Spanish label | Description |
+|---|---|---|
+| Shopper | `usuario` | Browses products and entrepreneurs, saves favorites, and contacts sellers. No special permissions required beyond registration. |
+| Entrepreneur | `emprendedor` | All shopper capabilities plus the ability to create, edit, and delete their own product listings via the entrepreneur portal. |
+| Administrator | `administrador` | Full platform access including the admin dashboard, user management (`/admin/usuarios`), and product management (`/admin/productos`). |
+
+<Note>
+  Routes under `/emprendedor/*` and `/admin/*` are protected by the
+  `ProtectedRoute` component, which checks the JWT stored in `localStorage`
+  and enforces the `requiredRole` prop where applicable.
+</Note>
+
+## Tech stack
+
+| Layer | Technology | Version |
+|---|---|---|
+| UI library | React | 19.x |
+| Build tool | Vite | 7.x |
+| Routing | React Router DOM | 7.x |
+| Styling | CSS Modules (`.module.css`) | — |
+| PDF generation | jsPDF + jspdf-autotable | 4.x / 5.x |
+| Icons | lucide-react | 0.564+ |
+| Toast notifications | react-hot-toast | 2.x |
+| Fonts | Poppins, Montserrat, Roboto (Google Fonts) | — |
+
+## Application entry points
+
+The app mounts in `src/main.jsx`, wrapping the entire tree in `BrowserRouter`.
+`src/App.jsx` declares all routes and holds two global effects: a 2.5-second
+splash screen on first load, and a `fetch` interceptor that clears the session
+and redirects to `/auth` whenever the backend returns `401 Unauthorized`.
+
+## Next steps
+
+Ready to run the project locally? Follow the [Quickstart](/quickstart) guide to
+have the dev server up in under five minutes.

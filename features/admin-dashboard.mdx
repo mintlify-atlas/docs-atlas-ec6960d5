@@ -1,0 +1,148 @@
+---
+title: "Admin dashboard"
+description: "Platform statistics, user management, and PDF reports"
+---
+
+The admin dashboard gives platform administrators a real-time overview of SENAshopping activity, plus tools to approve entrepreneurs, manage users, and moderate product listings.
+
+All admin routes are protected and require an active session with the `administrador` role (`requiredRole="administrador"`).
+
+## Routes
+
+| Route | Component | Purpose |
+|---|---|---|
+| `/admin` | `Dashboard` | Statistics overview and PDF report |
+| `/admin/usuarios` | `GestionarUsuarios` | User list, approvals, and status management |
+| `/admin/productos` | `GestionarProductos` | Product list and moderation |
+
+## Dashboard — `/admin`
+
+### Stats cards
+
+On load the dashboard fetches platform-wide statistics:
+
+```http
+GET http://localhost:3000/api/admin/stats
+Authorization: Bearer <token>
+```
+
+The response populates five summary cards:
+
+| Stat key | Label |
+|---|---|
+| `totalUsuarios` | Usuarios activos |
+| `totalEmprendedores` | Emprendedores activos |
+| `pendientes` | Pendientes de aprobación |
+| `totalProductos` | Productos publicados |
+| `totalFavoritos` | Favoritos guardados |
+
+When `pendientes > 0`, the pending approvals card is highlighted with an alert style and displays a **Revisar →** link that navigates directly to `/admin/usuarios`.
+
+### Products by category chart
+
+Below the stats cards, a horizontal bar chart visualises `productosPorCategoria` from the stats response. Each row shows:
+
+- Category name
+- A proportional fill bar (width = `(cat.total / stats.totalProductos) * 100%`)
+- Numeric product count
+
+### Recent users list
+
+The right panel shows `ultimosUsuarios` — the most recently registered users. Each entry displays:
+
+- Avatar initial (first letter of `full_name`)
+- Full name and email
+- Role badge (`emprendedor` or `usuario`)
+- Status badge (`activo`, `pendiente`, or `inactivo`)
+
+A **Ver todos →** link navigates to `/admin/usuarios`.
+
+## PDF report
+
+Clicking **Descargar reporte PDF** on the dashboard generates and downloads a PDF report using `jsPDF` and `jspdf-autotable`. The report includes:
+
+<Steps>
+  <Step title="Header">
+    The SENAshopping logo (fetched from Cloudinary), the subtitle "Plataforma de emprendedores del SENA", and the generation date.
+  </Step>
+  <Step title="General statistics">
+    A grid of five styled cards showing the same five stats from the dashboard: active users, active entrepreneurs, pending approvals, published products, and saved favorites.
+  </Step>
+  <Step title="Products by category table">
+    An auto-styled table with columns **Categoría** and **Total de productos**, populated from `stats.productosPorCategoria`.
+  </Step>
+  <Step title="Latest registered users table">
+    A table with columns **Nombre**, **Email**, **Rol**, and **Estado**, populated from `stats.ultimosUsuarios`.
+  </Step>
+  <Step title="Download">
+    The file is saved as `reporte-senashopping-YYYY-MM-DD.pdf`.
+  </Step>
+</Steps>
+
+<Note>
+  If the Cloudinary logo cannot be fetched, the PDF header falls back to the text "SENAshopping" in green.
+</Note>
+
+## User management — `/admin/usuarios`
+
+The page fetches all users from:
+
+```http
+GET http://localhost:3000/api/users
+Authorization: Bearer <token>
+```
+
+Users are split into two sections:
+
+### Pending approvals
+
+Users with `status === "pendiente"` appear in a card grid at the top of the page. Each card shows the user's name, email, phone number, and role badge. Two action buttons are available:
+
+| Button | API call | Result |
+|---|---|---|
+| ✓ Aprobar | `PUT /api/users/:id/status` with `{ status: "activo" }` | Activates the account |
+| ✕ Rechazar | `PUT /api/users/:id/status` with `{ status: "inactivo" }` | Deactivates the account |
+
+### All users table
+
+All other users (non-pending) are listed in a table with columns: user (name + email), role badge, status badge, and an action button. The action depends on the user's current status:
+
+| Current status | Button label | New status set |
+|---|---|---|
+| `activo` | Bloquear | `bloqueado` |
+| `bloqueado` | Desbloquear | `activo` |
+| other | Activar | `activo` |
+
+Status changes call:
+
+```http
+PUT http://localhost:3000/api/users/:id/status
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "status": "<new_status>" }
+```
+
+A success or error banner is shown for 3 seconds after each action.
+
+## Product management — `/admin/productos`
+
+The page fetches all platform products from:
+
+```http
+GET http://localhost:3000/api/admin/productos
+Authorization: Bearer <token>
+```
+
+A category dropdown at the top of the table allows filtering by category. The table columns are: product (thumbnail + name), entrepreneur, category badge, price, and actions.
+
+Each row has two actions:
+
+| Action | Behaviour |
+|---|---|
+| **Ver** | Opens the product's public detail page (`/productos/:id`) in a new tab |
+| **Eliminar** | Opens a confirmation modal; confirms sends `DELETE /api/admin/productos/:id` |
+
+<Warning>
+  Deleting a product from the admin panel is permanent and cannot be reversed. The entrepreneur is not notified automatically.
+</Warning>

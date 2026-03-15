@@ -1,0 +1,114 @@
+---
+title: "Favorites"
+description: "Save and manage your favorite products"
+---
+
+The favorites feature lets buyers bookmark products they want to revisit later. Favorites are persisted server-side and tied to the logged-in user's account.
+
+## Who can use favorites
+
+Favorites are available exclusively to users with the `usuario` role. The heart button is hidden for `emprendedor` and `administrador` accounts — this is enforced in `ProductCard.jsx` with a single condition:
+
+```jsx
+const showHeart = !user || user.role === "usuario";
+```
+
+This means unauthenticated visitors also see the heart button, but attempting to use it redirects them to `/auth`.
+
+## Toggling a favorite
+
+Clicking the heart button on any `ProductCard` runs `handleFavoriteClick`. The handler:
+
+1. Stops the click from propagating to the card (which would navigate to the product detail).
+2. Checks whether a user is logged in. If not, redirects to `/auth` with a toast message: `Ingresa para poder guardar tus favoritos ❤️`.
+3. Reads the current `isFavorite` state and calls the appropriate API endpoint.
+
+```jsx
+const handleFavoriteClick = async (e) => {
+  e.stopPropagation();
+
+  if (!user) {
+    navigate("/auth", {
+      state: { message: "Ingresa para poder guardar tus favoritos ❤️" },
+    });
+    return;
+  }
+
+  try {
+    if (isFavorite) {
+      await fetch(`http://localhost:3000/api/favorites/${id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setIsFavorite(false);
+    } else {
+      await fetch(`http://localhost:3000/api/favorites`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ product_id: id }),
+      });
+      setIsFavorite(true);
+    }
+  } catch {
+    console.error("Error al actualizar favorito");
+  }
+};
+```
+
+### API endpoints
+
+| Action | Method | Endpoint | Body |
+|---|---|---|---|
+| List favorites | `GET` | `/api/favorites` | — |
+| Add favorite | `POST` | `/api/favorites` | `{ product_id }` |
+| Remove favorite | `DELETE` | `/api/favorites/:id` | — |
+
+All three requests require an `Authorization: Bearer <token>` header.
+
+## Initial state on load
+
+Every `ProductCard` independently checks on mount whether the product is already in the user's favorites:
+
+```jsx
+useEffect(() => {
+  if (!token) return;
+
+  fetch(`http://localhost:3000/api/favorites`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+    .then((res) => res.json())
+    .then((favorites) => {
+      const found = favorites.some((f) => f.id === id);
+      setIsFavorite(found);
+    })
+    .catch(() => {});
+}, [id, token]);
+```
+
+If the user is not logged in (`token` is null), the check is skipped and the heart renders in its empty state.
+
+## Favorites page
+
+The `/favoritos` route (protected — requires an active session) shows all saved products for the current user.
+
+<Steps>
+  <Step title="Load favorites">
+    On mount, the page calls `GET /api/favorites` with the user's token. Eight skeleton cards are shown while the request is in flight.
+  </Step>
+  <Step title="View saved products">
+    Returned products are rendered as `ProductCard` components in the same grid layout as the main catalog. The count of saved products is shown above the grid.
+  </Step>
+  <Step title="Empty state">
+    If the user has no saved favorites, the page shows an empty state with the message "No tienes favoritos aún" and a link to `/productos` to start exploring.
+  </Step>
+  <Step title="Remove a favorite">
+    Click the filled heart on any card to remove that product from your favorites. The card disappears from the grid immediately.
+  </Step>
+</Steps>
+
+<Tip>
+  You can also add and remove favorites directly from the main product catalog (`/productos`) or from any product detail page — you do not need to visit `/favoritos` to manage your list.
+</Tip>

@@ -1,0 +1,405 @@
+---
+title: "Products API"
+description: "Fetching and managing product listings"
+---
+
+## GET /api/products
+
+Return all published products. No authentication required.
+
+### Source
+
+```javascript
+// src/pages/Products/Products.jsx
+useEffect(() => {
+  fetch("http://localhost:3000/api/products")
+    .then((res) => res.json())
+    .then(setProducts)
+    .catch(() => setError("Error al cargar los productos"))
+    .finally(() => setLoading(false));
+}, []);
+```
+
+### Response
+
+An array of product objects.
+
+<ResponseField name="id" type="string">
+  Unique product identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Product name.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Short description of the product.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  Price in Colombian pesos (COP).
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Category label (e.g. `Cuero`, `Moda`).
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  URL of the product image.
+</ResponseField>
+
+<ResponseField name="entrepreneur" type="string">
+  Full name of the entrepreneur who published the product.
+</ResponseField>
+
+<ResponseField name="entrepreneur_phone" type="string">
+  WhatsApp phone number of the entrepreneur. Used by the contact button.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/products
+```
+
+---
+
+## GET /api/products/:id
+
+Return a single product with full detail including specifications. No authentication required.
+
+### Source
+
+```javascript
+// src/pages/ProductDetail/ProductDetail.jsx
+useEffect(() => {
+  fetch(`http://localhost:3000/api/products/${id}`)
+    .then((res) => res.json())
+    .then(setProduct)
+    .catch(() => setProduct(null))
+    .finally(() => setLoading(false));
+}, [id]);
+```
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The product ID.
+</ParamField>
+
+### Response
+
+<ResponseField name="id" type="string">
+  Unique product identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Product name.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Full product description.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  Price in COP.
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Category label.
+</ResponseField>
+
+<ResponseField name="category_id" type="number">
+  Numeric ID of the category, used when editing the product.
+</ResponseField>
+
+<ResponseField name="image_url" type="string">
+  URL of the product image.
+</ResponseField>
+
+<ResponseField name="entrepreneur" type="string">
+  Full name of the entrepreneur.
+</ResponseField>
+
+<ResponseField name="entrepreneur_phone" type="string">
+  WhatsApp contact number of the entrepreneur.
+</ResponseField>
+
+<ResponseField name="specifications" type="object[]">
+  <Expandable title="properties">
+    <ResponseField name="label" type="string">
+      Specification name (e.g. `Material`).
+    </ResponseField>
+    <ResponseField name="value" type="string">
+      Specification value (e.g. `Cuero genuino`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/products/1
+```
+
+---
+
+## GET /api/categories
+
+Return all available product categories. Used to populate the category selector in the create and edit product forms. No authentication required.
+
+### Source
+
+```javascript
+// src/pages/Entrepreneur/CrearProducto.jsx
+useEffect(() => {
+  fetch("http://localhost:3000/api/categories")
+    .then((res) => res.json())
+    .then((data) => setCategorias(data))
+    .catch((err) => console.error("Error cargando categorías:", err));
+}, []);
+```
+
+### Response
+
+An array of category objects.
+
+<ResponseField name="id" type="number">
+  Category ID used when submitting the product form as `category_id`.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Human-readable category name.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/categories
+```
+
+---
+
+## GET /api/entrepreneurs/mis-productos
+
+Return the authenticated entrepreneur's own products. Requires `emprendedor` role.
+
+### Source
+
+```javascript
+// src/pages/Entrepreneur/MisProductos.jsx
+fetch("http://localhost:3000/api/entrepreneurs/mis-productos", {
+  headers: { Authorization: `Bearer ${token}` },
+})
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Response
+
+An array of product objects belonging to the authenticated entrepreneur. Each object includes the fields from [GET /api/products](#get-apiproducts) plus:
+
+<ResponseField name="status" type="string">
+  Publication status: `activo`, `pendiente`, or `inactivo`. Displayed as a badge on each product card in `MisProductos`.
+</ResponseField>
+
+### Example
+
+```bash
+curl http://localhost:3000/api/entrepreneurs/mis-productos \
+  -H "Authorization: Bearer <token>"
+```
+
+---
+
+## POST /api/products
+
+Publish a new product. Requires `emprendedor` role. The request body is `multipart/form-data` because it includes a file upload.
+
+### Source
+
+```javascript
+// src/pages/Entrepreneur/CrearProducto.jsx
+const formData = new FormData();
+formData.append("name", form.name);
+formData.append("description", form.description);
+formData.append("price", form.price);
+formData.append("category_id", form.category_id);
+formData.append(
+  "specifications",
+  JSON.stringify(form.specifications.filter((s) => s.label && s.value))
+);
+formData.append("image", image);
+
+const res = await fetch("http://localhost:3000/api/products", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+  body: formData,
+});
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Request body (multipart/form-data)
+
+<ParamField body="name" type="string" required>
+  Product name.
+</ParamField>
+
+<ParamField body="description" type="string" required>
+  Product description.
+</ParamField>
+
+<ParamField body="price" type="number" required>
+  Price in COP. Must be a positive number.
+</ParamField>
+
+<ParamField body="category_id" type="number" required>
+  ID of the selected category from `GET /api/categories`.
+</ParamField>
+
+<ParamField body="specifications" type="string">
+  JSON-encoded array of `{ label, value }` objects. Only entries where both `label` and `value` are non-empty are included.
+</ParamField>
+
+<ParamField body="image" type="file" required>
+  Product image file. Accepted formats: JPG, PNG. Maximum size: 5 MB.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success or error message.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X POST http://localhost:3000/api/products \
+  -H "Authorization: Bearer <token>" \
+  -F "name=Bolso Artesanal" \
+  -F "description=Hecho a mano en cuero genuino" \
+  -F "price=180000" \
+  -F "category_id=1" \
+  -F 'specifications=[{"label":"Material","value":"Cuero"}]' \
+  -F "image=@/path/to/image.jpg"
+```
+
+---
+
+## PUT /api/entrepreneurs/:id
+
+Update an existing product owned by the authenticated entrepreneur. Uses `multipart/form-data`. Requires `emprendedor` role.
+
+### Source
+
+```javascript
+// src/pages/Entrepreneur/EditarProducto.jsx
+const res = await fetch(`http://localhost:3000/api/entrepreneurs/${id}`, {
+  method: "PUT",
+  headers: { Authorization: `Bearer ${token}` },
+  body: formData,
+});
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The product ID to update.
+</ParamField>
+
+### Request body (multipart/form-data)
+
+Same fields as `POST /api/products`. The `image` field is optional — if omitted, the existing image is kept.
+
+<ParamField body="name" type="string" required>
+  Updated product name.
+</ParamField>
+
+<ParamField body="description" type="string" required>
+  Updated product description.
+</ParamField>
+
+<ParamField body="price" type="number" required>
+  Updated price in COP.
+</ParamField>
+
+<ParamField body="category_id" type="number" required>
+  Updated category ID.
+</ParamField>
+
+<ParamField body="specifications" type="string">
+  JSON-encoded array of `{ label, value }` specification objects.
+</ParamField>
+
+<ParamField body="image" type="file">
+  Replacement image file. If not provided, the existing image is retained.
+</ParamField>
+
+### Response
+
+<ResponseField name="message" type="string">
+  Success or error message.
+</ResponseField>
+
+### Example
+
+```bash
+curl -X PUT http://localhost:3000/api/entrepreneurs/1 \
+  -H "Authorization: Bearer <token>" \
+  -F "name=Bolso Artesanal Actualizado" \
+  -F "description=Nueva descripción" \
+  -F "price=200000" \
+  -F "category_id=1"
+```
+
+---
+
+## DELETE /api/entrepreneurs/:id
+
+Delete a product owned by the authenticated entrepreneur. Requires `emprendedor` role.
+
+### Source
+
+```javascript
+// src/pages/Entrepreneur/MisProductos.jsx
+const res = await fetch(`http://localhost:3000/api/entrepreneurs/${id}`, {
+  method: "DELETE",
+  headers: { Authorization: `Bearer ${token}` },
+});
+```
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer <token>`
+</ParamField>
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The product ID to delete.
+</ParamField>
+
+### Example
+
+```bash
+curl -X DELETE http://localhost:3000/api/entrepreneurs/1 \
+  -H "Authorization: Bearer <token>"
+```

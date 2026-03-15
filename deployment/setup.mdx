@@ -1,0 +1,196 @@
+---
+title: "Setup & deployment"
+description: "How to build and deploy Sena Shopping for production"
+---
+
+## Local development setup
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/djpalacio/SENAshoppingFrontend.git
+    cd SENAshoppingFrontend
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
+
+      ```bash yarn
+      yarn install
+      ```
+
+      ```bash pnpm
+      pnpm install
+      ```
+    </CodeGroup>
+
+    Installs all runtime and development dependencies from `package.json`, including React 19, React Router v7, jsPDF, lucide-react, and the Vite build toolchain.
+  </Step>
+
+  <Step title="Configure environment">
+    The app currently hardcodes all API calls to `http://localhost:3000/api`. This works for local development when the backend is running on the same machine, but must be updated before any production deployment.
+
+    See [Environment configuration](/deployment/environment) for details on which files to update.
+  </Step>
+
+  <Step title="Run the development server">
+    ```bash
+    npm run dev
+    ```
+
+    Vite starts at **http://localhost:5173** with hot module replacement enabled.
+
+    ```text
+      VITE v7.x.x  ready in Xms
+
+      ➜  Local:   http://localhost:5173/
+      ➜  Network: use --host to expose
+    ```
+  </Step>
+
+  <Step title="Preview a production build locally">
+    ```bash
+    npm run build
+    npm run preview
+    ```
+
+    `npm run preview` serves the contents of `dist/` locally so you can verify the production build before deploying.
+  </Step>
+</Steps>
+
+## Building for production
+
+<Steps>
+  <Step title="Update all API URLs">
+    Before building, replace every hardcoded `http://localhost:3000/api` reference with your production backend URL. The primary location is `src/services/authService.js`:
+
+    ```js src/services/authService.js
+    // Before
+    const API_URL = "http://localhost:3000/api/auth";
+
+    // After
+    const API_URL = "https://your-backend.example.com/api/auth";
+    ```
+
+    Additional files that contain hardcoded URLs include `src/components/ProductCard/ProductCard.jsx` (favorites endpoints) and `src/pages/Admin/Dashboard.jsx` (admin stats). Refer to [Environment configuration](/deployment/environment) for the full list and the recommended migration to Vite environment variables.
+  </Step>
+
+  <Step title="Run the build">
+    ```bash
+    npm run build
+    ```
+
+    Vite compiles and bundles the app into the `dist/` folder. The output is plain static files — HTML, CSS, and JavaScript — with no server-side runtime required.
+  </Step>
+
+  <Step title="Verify the output">
+    The `dist/` folder contains everything needed to serve the app:
+
+    ```text
+    dist/
+    ├── index.html
+    ├── assets/
+    │   ├── index-[hash].js
+    │   └── index-[hash].css
+    └── ...
+    ```
+
+    These static files are ready to be uploaded to any hosting provider or served by a web server.
+  </Step>
+</Steps>
+
+<Warning>
+  The app has hardcoded `localhost:3000` references in multiple component files. If you deploy `dist/` without updating those URLs first, all API calls will fail in production. See [Environment configuration](/deployment/environment) for a complete list of affected files.
+</Warning>
+
+## Deployment options
+
+<Columns cols={3}>
+  <Card title="Static hosting" icon="cloud">
+    Deploy the `dist/` folder to **Netlify**, **Vercel**, or **GitHub Pages**. All three support single-page applications (SPA) out of the box.
+
+    For Vercel and Netlify, configure a rewrite rule so all paths serve `index.html` to support client-side routing:
+
+    **Netlify** (`_redirects` in `dist/`):
+    ```text
+    /*  /index.html  200
+    ```
+
+    **Vercel** (`vercel.json`):
+    ```json
+    {
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
+    }
+    ```
+  </Card>
+
+  <Card title="Nginx / Apache" icon="server">
+    Copy the `dist/` folder to the web server's document root and configure it to serve `index.html` for all routes.
+
+    **Nginx** example:
+    ```nginx
+    server {
+      listen 80;
+      root /var/www/senashopping/dist;
+      index index.html;
+
+      location / {
+        try_files $uri $uri/ /index.html;
+      }
+    }
+    ```
+
+    The `try_files ... /index.html` directive is required — without it, direct navigation to any route other than `/` returns a 404.
+  </Card>
+
+  <Card title="Docker" icon="box">
+    The repository does not include a `Dockerfile`. To containerize the app, build the static files first and then serve them with an nginx image:
+
+    ```dockerfile
+    FROM node:20-alpine AS builder
+    WORKDIR /app
+    COPY . .
+    RUN npm install && npm run build
+
+    FROM nginx:alpine
+    COPY --from=builder /app/dist /usr/share/nginx/html
+    COPY nginx.conf /etc/nginx/conf.d/default.conf
+    ```
+
+    Add an `nginx.conf` that includes the `try_files` SPA fallback shown in the Nginx option.
+  </Card>
+</Columns>
+
+## Linting
+
+The project uses ESLint 9 with the `eslint-plugin-react-hooks` and `eslint-plugin-react-refresh` plugins.
+
+```bash
+npm run lint
+```
+
+This runs `eslint .` against all `.js` and `.jsx` files in the project. Fix any reported errors before committing or building for production.
+
+## Vite configuration
+
+The current `vite.config.js` is minimal — only the React plugin is configured:
+
+```js vite.config.js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+```
+
+<Note>
+  No custom base path, proxy, or build output directory is set. The build output defaults to `dist/` and the dev server defaults to port 5173. If you deploy to a sub-path (e.g. `https://example.com/senashopping/`), add `base: '/senashopping/'` to this config.
+</Note>
